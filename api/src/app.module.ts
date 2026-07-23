@@ -5,6 +5,8 @@ import { GraphQLModule } from './infrastructure/graphql/graphql.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { IncidentsModule } from './modules/incidents/incidents.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { ReportsModule } from './modules/reports/reports.module';
 
 @Module({
   imports: [
@@ -14,6 +16,8 @@ import { IncidentsModule } from './modules/incidents/incidents.module';
     AuthModule,
     UsersModule,
     IncidentsModule,
+    DashboardModule,
+    ReportsModule,
   ],
 })
 export class AppModule {}
