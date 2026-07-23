@@ -1,16 +1,7 @@
 import DataLoader from 'dataloader';
 import { Injectable } from '@nestjs/common';
 import { UsersService } from '../services/users.service';
-
-interface UserDTO {
-  id: string;
-  email: string;
-  name: string;
-  role: string;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}
+import { UserDTO } from '../types/user-dto.type';
 
 @Injectable()
 export class UsersLoader {
