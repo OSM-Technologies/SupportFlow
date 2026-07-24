@@ -58,13 +58,18 @@ export function IncidentsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [newIncident, setNewIncident] = useState({ title: '', description: '', category: '', priority: 'MEDIUM' });
 
-  const filter: Record<string, unknown> = {};
-  if (search) filter.search = search;
-  if (statusFilter !== 'all') filter.status = statusFilter;
-  if (priorityFilter !== 'all') filter.priority = priorityFilter;
+  const filter = useMemo<Record<string, unknown>>(() => {
+    const f: Record<string, unknown> = {};
+    if (search) f.search = search;
+    if (statusFilter !== 'all') f.status = statusFilter;
+    if (priorityFilter !== 'all') f.priority = priorityFilter;
+    return f;
+  }, [search, statusFilter, priorityFilter]);
 
-  const sort: Record<string, string> | undefined =
-    sorting.length > 0 ? { field: sorting[0].id, direction: sorting[0].desc ? 'desc' : 'asc' } : undefined;
+  const sort = useMemo<Record<string, string> | undefined>(
+    () => sorting.length > 0 ? { field: sorting[0].id, direction: sorting[0].desc ? 'desc' : 'asc' } : undefined,
+    [sorting],
+  );
 
   const { data, isLoading } = useIncidents(pagination.pageIndex + 1, pagination.pageSize, filter, sort);
   const createIncident = useCreateIncident();
@@ -150,6 +155,7 @@ export function IncidentsPage() {
 
   const handleCreate = async () => {
     await createIncident.mutateAsync(newIncident);
+    setPagination({ pageIndex: 0, pageSize: 10 });
     setDialogOpen(false);
     setNewIncident({ title: '', description: '', category: '', priority: 'MEDIUM' });
   };

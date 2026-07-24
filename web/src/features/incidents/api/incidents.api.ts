@@ -95,6 +95,7 @@ export function useCreateIncident() {
       gqlRequest<{ createIncident: Incident }>(CREATE_INCIDENT, { input }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['incidents'] });
+      queryClient.refetchQueries({ queryKey: ['incidents'] });
     },
   });
 }
