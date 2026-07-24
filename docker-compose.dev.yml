@@ -33,6 +33,47 @@ services:
       "
     restart: "no"
 
+  garage:
+    image: dxflrs/garage:v1.0.1
+    container_name: supportflow-garage-dev
+    ports:
+      - "3900:3900"
+      - "3901:3901"
+      - "3902:3902"
+    volumes:
+      - garage-meta-dev:/var/lib/garage/meta
+      - garage-data-dev:/var/lib/garage/data
+    environment:
+      GARAGE_ADMIN_TOKEN: garage-admin-token-dev
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "garage", "status", "--admin-token", "garage-admin-token-dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  garage-init:
+    image: dxflrs/garage:v1.0.1
+    container_name: supportflow-garage-init-dev
+    depends_on:
+      garage:
+        condition: service_healthy
+    entrypoint: >
+      bash -c "
+        garage layout assign -z dc1 -c 1 -t garage 1 2>/dev/null || true &&
+        garage layout apply --version 1 2>/dev/null || true &&
+        sleep 2 &&
+        garage bucket create supportflow-attachments 2>/dev/null || true &&
+        garage bucket allow --read --write --owner supportflow-attachments 2>/dev/null || true &&
+        garage key create s3-access-key-dev s3-secret-key-dev 2>/dev/null || true &&
+        garage bucket allow --key s3-access-key-dev --read --write supportflow-attachments 2>/dev/null || true &&
+        echo 'Garage bucket and keys initialized'
+      "
+    environment:
+      GARAGE_ADMIN_TOKEN: garage-admin-token-dev
+    restart: "no"
+
   api:
     build:
       context: ./api
@@ -48,9 +89,16 @@ services:
       JWT_ACCESS_EXPIRATION: 15m
       JWT_REFRESH_EXPIRATION: 7d
       PORT: 3000
+      STORAGE_ENDPOINT: http://garage:3900
+      STORAGE_REGION: garage
+      STORAGE_ACCESS_KEY: s3-access-key-dev
+      STORAGE_SECRET_KEY: s3-secret-key-dev
+      STORAGE_BUCKET: supportflow-attachments
     depends_on:
       mongodb:
         condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
 
   web:
     build:
@@ -69,3 +117,5 @@ services:
 
 volumes:
   mongo-data-dev:
+  garage-meta-dev:
+  garage-data-dev:

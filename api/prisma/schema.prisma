@@ -41,6 +41,11 @@ model User {
   assignedIncidents Incident[] @relation("AssignedTo")
   comments          Comment[]
   refreshTokens     RefreshToken[]
+  permissionOverrides PermissionOverride[]
+  permissionUsages    PermissionUsage[]
+  incidentEvents      IncidentEvent[]
+  incidentAttachments IncidentAttachment[]
+  reports             Report[]
 
   @@map("users")
 }
@@ -55,6 +60,8 @@ model Incident {
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
   deletedAt   DateTime?
+  resolvedAt  DateTime?
+  closedAt    DateTime?
 
   createdBy   User   @relation("CreatedBy", fields: [createdById], references: [id])
   createdById String @db.ObjectId
@@ -62,7 +69,21 @@ model Incident {
   assignedTo   User?   @relation("AssignedTo", fields: [assignedToId], references: [id])
   assignedToId String? @db.ObjectId
 
-  comments Comment[]
+  categoryRel   Category? @relation(fields: [categoryId], references: [id])
+  categoryId    String?   @db.ObjectId
+
+  subcategory   Subcategory? @relation(fields: [subcategoryId], references: [id])
+  subcategoryId String?      @db.ObjectId
+
+  priorityRel   Priority? @relation(fields: [priorityId], references: [id])
+  priorityId    String?   @db.ObjectId
+
+  statusRel   Status? @relation(fields: [statusId], references: [id])
+  statusId    String?   @db.ObjectId
+
+  comments    Comment[]
+  events      IncidentEvent[]
+  attachments IncidentAttachment[]
 
   @@index([createdById])
   @@index([assignedToId])
@@ -70,6 +91,8 @@ model Incident {
   @@index([priority])
   @@index([category])
   @@index([createdAt])
+  @@index([categoryId])
+  @@index([statusId])
   @@map("incidents")
 }
 
@@ -84,6 +107,8 @@ model Comment {
 
   incident    Incident @relation(fields: [incidentId], references: [id])
   incidentId  String   @db.ObjectId
+
+  attachments IncidentAttachment[]
 
   @@index([incidentId])
   @@index([authorId])
@@ -102,4 +127,270 @@ model RefreshToken {
   @@index([userId])
   @@index([expiresAt])
   @@map("refresh_tokens")
+}
+
+enum PermissionEffect {
+  ALLOW
+  DENY
+}
+
+model Permission {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  key         String   @unique
+  description String
+  category    String   @default("general")
+  createdAt   DateTime @default(now())
+
+  rolePermissions    RolePermission[]
+  permissionOverrides PermissionOverride[]
+  permissionUsages   PermissionUsage[]
+
+  @@index([category])
+  @@map("permissions")
+}
+
+model Role {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String   @unique
+  description String
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model RolePermission {
+  id           String @id @default(auto()) @map("_id") @db.ObjectId
+
+  role       Role       @relation(fields: [roleId], references: [id])
+  roleId     String     @db.ObjectId
+
+  permission Permission @relation(fields: [permissionId], references: [id])
+  permissionId String   @db.ObjectId
+
+  @@index([roleId])
+  @@index([permissionId])
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model PermissionOverride {
+  id           String           @id @default(auto()) @map("_id") @db.ObjectId
+  effect       PermissionEffect
+  startsAt     DateTime?
+  expiresAt    DateTime?
+  maxUses      Int?
+  currentUses  Int              @default(0)
+  reason       String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id])
+  userId     String     @db.ObjectId
+
+  permission Permission @relation(fields: [permissionId], references: [id])
+  permissionId String   @db.ObjectId
+
+  permissionUsages PermissionUsage[]
+
+  @@index([userId])
+  @@index([permissionId])
+  @@index([userId, permissionId])
+  @@map("permission_overrides")
+}
+
+model PermissionUsage {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  resourceType String?
+  resourceId   String?
+  metadata     Json?
+  consumedAt   DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id])
+  userId     String     @db.ObjectId
+
+  permission Permission @relation(fields: [permissionId], references: [id])
+  permissionId String   @db.ObjectId
+
+  override   PermissionOverride? @relation(fields: [overrideId], references: [id])
+  overrideId String?             @db.ObjectId
+
+  @@index([userId])
+  @@index([permissionId])
+  @@index([consumedAt])
+  @@map("permission_usages")
+}
+
+model Category {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subcategories Subcategory[]
+  incidents     Incident[]
+
+  @@map("categories")
+}
+
+model Subcategory {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category   Category @relation(fields: [categoryId], references: [id])
+  categoryId String   @db.ObjectId
+
+  incidents Incident[]
+
+  @@index([categoryId])
+  @@map("subcategories")
+}
+
+model Priority {
+  id                   String   @id @default(auto()) @map("_id") @db.ObjectId
+  name                 String   @unique
+  description          String?
+  order                Int      @default(0)
+  isActive             Boolean  @default(true)
+  responseTimeTarget   Int?
+  resolutionTimeTarget Int?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  incidents Incident[]
+
+  @@map("priorities")
+}
+
+model Status {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String   @unique
+  description String?
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  fromTransitions StatusTransition[] @relation("FromStatus")
+  toTransitions   StatusTransition[] @relation("ToStatus")
+  incidents       Incident[]
+
+  @@map("statuses")
+}
+
+model StatusTransition {
+  id                 String  @id @default(auto()) @map("_id") @db.ObjectId
+  isActive           Boolean @default(true)
+  requiredPermission String?
+
+  fromStatus   Status @relation("FromStatus", fields: [fromStatusId], references: [id])
+  fromStatusId String @db.ObjectId
+
+  toStatus   Status @relation("ToStatus", fields: [toStatusId], references: [id])
+  toStatusId String @db.ObjectId
+
+  @@index([fromStatusId])
+  @@index([toStatusId])
+  @@unique([fromStatusId, toStatusId])
+  @@map("status_transitions")
+}
+
+model Tag {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String   @unique
+  color     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("tags")
+}
+
+enum IncidentEventType {
+  CREATED
+  STATUS_CHANGED
+  PRIORITY_CHANGED
+  CATEGORY_CHANGED
+  ASSIGNED
+  UNASSIGNED
+  COMMENT_ADDED
+  ATTACHMENT_ADDED
+  ATTACHMENT_REMOVED
+  RESOLVED
+  REOPENED
+  CLOSED
+}
+
+model IncidentEvent {
+  id         String             @id @default(auto()) @map("_id") @db.ObjectId
+  type       IncidentEventType
+  metadata   Json?
+  createdAt  DateTime           @default(now())
+
+  incident   Incident @relation(fields: [incidentId], references: [id])
+  incidentId String   @db.ObjectId
+
+  actor   User   @relation(fields: [actorId], references: [id])
+  actorId String @db.ObjectId
+
+  @@index([incidentId, createdAt])
+  @@index([incidentId])
+  @@map("incident_events")
+}
+
+model IncidentAttachment {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  originalName String
+  storageKey   String
+  mimeType     String
+  sizeBytes    Int
+  checksum     String?
+  createdAt    DateTime @default(now())
+  deletedAt    DateTime?
+
+  incident   Incident @relation(fields: [incidentId], references: [id])
+  incidentId String   @db.ObjectId
+
+  uploadedBy   User   @relation(fields: [uploadedById], references: [id])
+  uploadedById String @db.ObjectId
+
+  comment   Comment? @relation(fields: [commentId], references: [id])
+  commentId String?  @db.ObjectId
+
+  @@index([incidentId])
+  @@map("incident_attachments")
+}
+
+model SystemSetting {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  key         String   @unique
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+model Report {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  type        String
+  generatedById String @db.ObjectId
+  storageKey  String
+  createdAt   DateTime @default(now())
+
+  generatedBy User @relation(fields: [generatedById], references: [id])
+
+  @@index([generatedById])
+  @@map("reports")
 }

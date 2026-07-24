@@ -1,6 +1,8 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
+import type { AppConfig } from './infrastructure/config/app.config';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -21,7 +23,9 @@ async function bootstrap() {
     }),
   );
 
-  const port = process.env.PORT ?? 3000;
+  const configService = app.get(ConfigService);
+  const appCfg = configService.get<AppConfig>('app');
+  const port = appCfg?.port ?? 3000;
   await app.listen(port);
   const logger = new Logger('Bootstrap');
   logger.log(`Application running on http://localhost:${port}`);

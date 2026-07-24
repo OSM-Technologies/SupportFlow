@@ -71,6 +71,9 @@ describe('IncidentsService', () => {
               create: jest.fn(),
               count: jest.fn(),
             },
+            incidentEvent: {
+              create: jest.fn(),
+            },
             user: {
               findUnique: jest.fn(),
             },
@@ -136,6 +139,9 @@ describe('IncidentsService', () => {
           category: 'Hardware',
           priority: undefined,
           createdById: 'user-1',
+          categoryId: null,
+          subcategoryId: null,
+          priorityId: null,
         },
       });
     });
