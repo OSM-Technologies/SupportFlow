@@ -6,6 +6,9 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('Seeding database...');
 
+  await seedPermissions();
+  await seedRoles();
+
   const hashedPassword = await bcrypt.hash('Admin123.', 12);
   const userPassword = await bcrypt.hash('User123.', 12);
   const techPassword = await bcrypt.hash('Tech123.', 12);
@@ -111,6 +114,96 @@ async function main() {
   console.log('  Admin:     admin@supportflow.com / Admin123.');
   console.log('  Technician: tecnico@supportflow.com / Tech123.');
   console.log('  User:      usuario@supportflow.com / User123.');
+}
+
+async function seedPermissions() {
+  const permissions = [
+    { key: 'incidents:create', description: 'Crear incidencias', category: 'incidents' },
+    { key: 'incidents:read', description: 'Ver incidencias', category: 'incidents' },
+    { key: 'incidents:update', description: 'Actualizar incidencias', category: 'incidents' },
+    { key: 'incidents:delete', description: 'Eliminar incidencias', category: 'incidents' },
+    { key: 'incidents:assign', description: 'Asignar incidencias', category: 'incidents' },
+    { key: 'incidents:change_status', description: 'Cambiar estado', category: 'incidents' },
+    { key: 'incidents:resolve', description: 'Resolver incidencias', category: 'incidents' },
+    { key: 'incidents:reopen', description: 'Reabrir incidencias', category: 'incidents' },
+    { key: 'incidents:close', description: 'Cerrar incidencias', category: 'incidents' },
+    { key: 'incidents:comment', description: 'Comentar incidencias', category: 'incidents' },
+    { key: 'users:create', description: 'Crear usuarios', category: 'users' },
+    { key: 'users:read', description: 'Ver usuarios', category: 'users' },
+    { key: 'users:update', description: 'Actualizar usuarios', category: 'users' },
+    { key: 'users:delete', description: 'Eliminar usuarios', category: 'users' },
+    { key: 'roles:read', description: 'Ver roles', category: 'roles' },
+    { key: 'roles:manage', description: 'Gestionar roles', category: 'roles' },
+    { key: 'dashboard:read', description: 'Ver dashboard', category: 'dashboard' },
+    { key: 'reports:generate', description: 'Generar reportes', category: 'reports' },
+    { key: 'reports:read', description: 'Ver reportes', category: 'reports' },
+    { key: 'settings:read', description: 'Ver configuracion', category: 'settings' },
+    { key: 'settings:update', description: 'Actualizar configuracion', category: 'settings' },
+  ];
+
+  for (const perm of permissions) {
+    await prisma.permission.upsert({
+      where: { key: perm.key },
+      update: {},
+      create: perm,
+    });
+  }
+  console.log(`${permissions.length} permissions seeded`);
+}
+
+async function seedRoles() {
+  const allPermissions = await prisma.permission.findMany();
+  const allKeys = allPermissions.map((p) => p.id);
+
+  const adminRole = await prisma.role.upsert({
+    where: { name: 'ADMIN' },
+    update: {},
+    create: { name: 'ADMIN', description: 'Administrador del sistema', isSystem: true },
+  });
+
+  for (const permId of allKeys) {
+    await prisma.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: adminRole.id, permissionId: permId } },
+      update: {},
+      create: { roleId: adminRole.id, permissionId: permId },
+    });
+  }
+
+  const techPerms = allPermissions.filter((p) =>
+    ['incidents', 'dashboard', 'reports'].includes(p.category),
+  );
+  const techRole = await prisma.role.upsert({
+    where: { name: 'TECHNICIAN' },
+    update: {},
+    create: { name: 'TECHNICIAN', description: 'Tecnico de soporte', isSystem: true },
+  });
+
+  for (const perm of techPerms) {
+    await prisma.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: techRole.id, permissionId: perm.id } },
+      update: {},
+      create: { roleId: techRole.id, permissionId: perm.id },
+    });
+  }
+
+  const userPerms = allPermissions.filter((p) =>
+    ['incidents:create', 'incidents:read', 'incidents:update', 'incidents:comment'].includes(p.key),
+  );
+  const userRole = await prisma.role.upsert({
+    where: { name: 'USER' },
+    update: {},
+    create: { name: 'USER', description: 'Usuario regular', isSystem: true },
+  });
+
+  for (const perm of userPerms) {
+    await prisma.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: userRole.id, permissionId: perm.id } },
+      update: {},
+      create: { roleId: userRole.id, permissionId: perm.id },
+    });
+  }
+
+  console.log('3 system roles seeded with permissions');
 }
 
 main()
