@@ -67,8 +67,8 @@ const ChartTooltip = ({ active, payload, label, suffix = 'incidencias' }: {
   return (
     <div className="rounded-lg border bg-card px-3 py-2 text-sm shadow-sm">
       {label && <p className="mb-1 font-medium text-foreground">{label}</p>}
-      {payload.map((entry) => (
-        <div key={entry.name} className="flex items-center gap-2">
+      {payload.map((entry, i) => (
+        <div key={i} className="flex items-center gap-2">
           <span
             className="size-2.5 rounded-full"
             style={{ backgroundColor: entry.color }}
