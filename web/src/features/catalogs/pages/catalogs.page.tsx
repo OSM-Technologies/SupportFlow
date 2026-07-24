@@ -1,37 +1,31 @@
+import { useCategories, useStatuses, usePriorities, useTags } from '@/features/catalogs/api/catalogs.api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-
-const MOCK_CATEGORIES = [
-  { name: 'Hardware', items: 0 },
-  { name: 'Software', items: 0 },
-  { name: 'Redes', items: 0 },
-  { name: 'Accesos', items: 0 },
-  { name: 'Seguridad', items: 0 },
-  { name: 'Otros', items: 0 },
-];
-
-const MOCK_PRIORITIES = ['Baja', 'Media', 'Alta', 'Critica'];
-const MOCK_STATUSES = ['Nuevo', 'Asignado', 'En Progreso', 'Esperando Usuario', 'Resuelta', 'Cerrada', 'Reabierta', 'Cancelada', 'Duplicada'];
-const MOCK_TAGS = ['Urgente', 'Reiterativo', 'Capacitación', 'Mantenimiento', 'Bug', 'Mejora'];
+import { Skeleton } from '@/components/ui/skeleton';
 
 export function CatalogsPage() {
+  const { data: categories, isLoading: catLoading } = useCategories();
+  const { data: statuses, isLoading: stLoading } = useStatuses();
+  const { data: priorities, isLoading: prLoading } = usePriorities();
+  const { data: tags, isLoading: tgLoading } = useTags();
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Catálogos</h1>
-        <p className="text-muted-foreground">Administración de categorías, prioridades, estados y etiquetas</p>
+        <p className="text-muted-foreground">Categorías, prioridades, estados y etiquetas</p>
       </div>
 
       <Card>
         <CardHeader><CardTitle className="text-base">Categorías</CardTitle></CardHeader>
         <CardContent>
-          <div className="flex flex-wrap gap-2">
-            {MOCK_CATEGORIES.map((c) => (
-              <Badge key={c.name} variant="secondary" className="text-sm px-3 py-1">
-                {c.name}
-              </Badge>
-            ))}
-          </div>
+          {catLoading ? <Skeleton className="h-8 w-full" /> : (
+            <div className="flex flex-wrap gap-2">
+              {categories?.map((c) => (
+                <Badge key={c.id} variant="secondary" className="text-sm px-3 py-1">{c.name}</Badge>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -39,31 +33,37 @@ export function CatalogsPage() {
         <Card>
           <CardHeader><CardTitle className="text-base">Prioridades</CardTitle></CardHeader>
           <CardContent>
-            <div className="flex flex-col gap-1">
-              {MOCK_PRIORITIES.map((p) => (
-                <span key={p} className="text-sm text-muted-foreground">{p}</span>
-              ))}
-            </div>
+            {prLoading ? <Skeleton className="h-20" /> : (
+              <div className="flex flex-col gap-1">
+                {priorities?.map((p) => (
+                  <span key={p.id} className="text-sm text-muted-foreground">{p.name}</span>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
         <Card>
           <CardHeader><CardTitle className="text-base">Estados</CardTitle></CardHeader>
           <CardContent>
-            <div className="flex flex-col gap-1">
-              {MOCK_STATUSES.map((s) => (
-                <span key={s} className="text-sm text-muted-foreground">{s}</span>
-              ))}
-            </div>
+            {stLoading ? <Skeleton className="h-20" /> : (
+              <div className="flex flex-col gap-1">
+                {statuses?.map((s) => (
+                  <span key={s.id} className="text-sm text-muted-foreground">{s.name}</span>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
         <Card>
           <CardHeader><CardTitle className="text-base">Etiquetas</CardTitle></CardHeader>
           <CardContent>
-            <div className="flex flex-wrap gap-2">
-              {MOCK_TAGS.map((t) => (
-                <Badge key={t} variant="outline" className="text-xs">{t}</Badge>
-              ))}
-            </div>
+            {tgLoading ? <Skeleton className="h-20" /> : (
+              <div className="flex flex-wrap gap-2">
+                {tags?.map((t) => (
+                  <Badge key={t.id} variant="outline" className="text-xs" style={t.color ? { borderColor: t.color, color: t.color } : {}}>{t.name}</Badge>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

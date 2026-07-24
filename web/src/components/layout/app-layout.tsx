@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LogOut, Menu, X, Sun, Moon, AlertCircle } from 'lucide-react';
+import { LogOut, Menu, X, Sun, Moon, AlertCircle, Bell } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { ROLE_LABELS } from '@/features/shared/constants';
 import { useTheme } from '@/lib/theme';
@@ -122,6 +122,11 @@ export function AppLayout({ children }: AppLayoutProps) {
           </Button>
 
           <div className="flex-1" />
+
+          <Button variant="ghost" size="icon" className="size-8 relative">
+            <Bell className="size-4" />
+            <span className="absolute top-1 right-1 size-2 rounded-full bg-red-500" />
+          </Button>
 
           <Button
             variant="ghost"
