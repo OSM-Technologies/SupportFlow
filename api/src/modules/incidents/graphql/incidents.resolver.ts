@@ -99,7 +99,7 @@ export class IncidentsResolver {
   @Roles('TECHNICIAN', 'ADMIN')
   updateIncidentStatus(
     @Args('id', { type: () => String }) id: string,
-    @Args('status', { type: () => IncidentStatus }) status: IncidentStatus,
+    @Args('status', { type: () => String }) status: string,
     @CurrentUser() user: CurrentUserType,
   ) {
     return this.incidentsService.updateStatus(id, status, user.id);

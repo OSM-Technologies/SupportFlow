@@ -40,8 +40,15 @@ export class DashboardService {
       this.getUserStats(),
     ]);
 
-    const resolved = byStatus.find((s) => s.statusId === 'RESOLVED')?._count?.statusId ?? 0;
-    const closed = byStatus.find((s) => s.statusId === 'CLOSED')?._count?.statusId ?? 0;
+    const resolvedStatuses = await this.prisma.status.findMany({
+      where: { name: { in: ['Resuelta', 'Cerrada'] } },
+      select: { id: true },
+    });
+    const resolvedIds = resolvedStatuses.map(s => s.id);
+    const resolved = byStatus
+      .filter((s) => resolvedIds.includes(s.statusId))
+      .reduce((sum, s) => sum + (s._count?.statusId ?? 0), 0);
+    const closed = resolved;
     const resolutionRate =
       totalIncidents > 0
         ? ((resolved + closed) / totalIncidents) * 100

@@ -3,7 +3,7 @@ import { ObjectType, Field, Int, Float } from '@nestjs/graphql';
 @ObjectType()
 export class StatusCount {
   @Field()
-  status: string;
+  statusId: string;
 
   @Field(() => Int)
   count: number;
@@ -12,7 +12,7 @@ export class StatusCount {
 @ObjectType()
 export class PriorityCount {
   @Field()
-  priority: string;
+  priorityId: string;
 
   @Field(() => Int)
   count: number;
@@ -21,7 +21,7 @@ export class PriorityCount {
 @ObjectType()
 export class CategoryCount {
   @Field()
-  category: string;
+  categoryId: string;
 
   @Field(() => Int)
   count: number;
