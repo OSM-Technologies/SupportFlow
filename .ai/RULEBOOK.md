@@ -99,13 +99,15 @@
 
 ### Testing
 - Backend: Jest with ts-jest (`npm test` from `api/`)
-- Frontend: No test runner currently configured
+- Frontend: Playwright E2E (`npx playwright test` from `web/`)
 - Test files: `*.spec.ts` pattern
+- Every new feature or bugfix MUST have corresponding tests
+- Run all tests before committing changes
 
 ### Build & Verify (before commit)
 ```bash
-cd api  && npx nest build
-cd web  && tsc -b && vite build
+cd api  && npx nest build && npx jest --silent
+cd web  && tsc -b && vite build && npx playwright test --reporter=dot
 ```
 
 ### No Arbitrary Refactoring
@@ -122,3 +124,31 @@ cd web  && tsc -b && vite build
 - `.ai/` directory contains project knowledge files
 - Update `.ai/` files when conventions change or new patterns emerge
 - Do NOT create arbitrary docs without basis in the actual codebase
+
+### UX Rules
+- All enum values displayed to users MUST use Spanish labels via shared constants
+- All Select components MUST show the mapped label, never the raw enum value
+- All mutations MUST provide user feedback via toast (sonner)
+- Errors from API calls MUST be displayed to the user via toast, not silent failures
+- Hard deletes are FORBIDDEN — use soft delete (isActive toggle or deletedAt)
+- Admins CANNOT delete or deactivate themselves
+- Deactivating a user MUST preserve their role (do not downgrade to USER)
+- Password changes are handled via dedicated mutation, not via updateUser
+
+### Auth Session Handling
+- NEVER use `window.location.href` for redirects — use TanStack Router navigation
+- Session expiry: axios interceptor cleans localStorage → emits event → App.tsx navigates via router
+- Route guards check localStorage, not React state
+- Auth endpoints (/auth/login, /auth/refresh, /auth/logout) are excluded from 401 interceptor
+
+### Theme
+- Dark mode is supported via Tailwind `dark:` prefix + class strategy
+- All components must respect dark mode (use semantic tokens, not hardcoded colors)
+- Theme toggle persists preference in localStorage
+- Charts use hex colors that work in both light and dark modes
+
+### Dashboard Design
+- Use glassmorphism/cartoon aesthetic: backdrop-blur, rounded-2xl, subtle borders
+- Cards should have hover effects (scale, shadow transitions)
+- Charts should be compact and fit multiple per row
+- Use vibrant but harmonious colors with good contrast in both themes
