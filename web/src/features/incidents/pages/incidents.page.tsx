@@ -62,7 +62,7 @@ export function IncidentsPage() {
   const handleCreate = async () => {
     if (newIncident.title.length < 3 || newIncident.description.length < 10) { toast.error('Titulo (min 3) y Descripcion (min 10 caracteres) son requeridos'); return; }
     try {
-      const result = await createIncidentMutate({ variables: { input: { title: newIncident.title, description: newIncident.description, category: newIncident.category || 'General', priority: newIncident.priority, categoryId: newIncident.categoryId || null, subcategoryId: newIncident.subcategoryId || null, priorityId: newIncident.priorityId || null } } });
+      const result = await createIncidentMutate({ variables: { input: { title: newIncident.title, description: newIncident.description, categoryId: newIncident.categoryId || '', priorityId: newIncident.priorityId || '', subcategoryId: newIncident.subcategoryId || null } } });
       const incId = (result?.data as { createIncident?: { id: string } })?.createIncident?.id;
       if (incId && selectedFiles.length > 0) {
         for (const file of selectedFiles) {
@@ -108,10 +108,6 @@ export function IncidentsPage() {
                     <SelectContent>{priorities?.map(p => (<SelectItem key={p.id} value={p.name.toUpperCase().replace(/ /g, '_')}>{p.name}</SelectItem>))}</SelectContent>
                   </Select>
                 </div>
-              </div>
-              <div className="space-y-2">
-                <Label>Texto libre de categoria</Label>
-                <Input value={newIncident.category} onChange={(e) => setNewIncident({ ...newIncident, category: e.target.value })} placeholder="Hardware, Software, Redes..." />
               </div>
               <div className="space-y-2">
                 <Label>Archivos adjuntos</Label>
