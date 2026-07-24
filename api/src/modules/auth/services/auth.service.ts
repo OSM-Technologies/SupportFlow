@@ -9,6 +9,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { LoginDto } from '../dto/login.dto';
 import { RefreshTokenDto } from '../dto/refresh-token.dto';
 import { TokenResponse } from '../types/auth.types';
+import type { AuthConfig } from '../../../infrastructure/config/auth.config';
 
 @Injectable()
 export class AuthService {
@@ -94,10 +95,11 @@ export class AuthService {
   ): Promise<TokenResponse> {
     const payload = { sub: userId, email, role };
 
+    const authCfg = this.configService.get<AuthConfig>('auth');
     const accessToken = await this.jwtService.signAsync(payload);
 
-    const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET') ?? 'default-refresh-secret';
-    const refreshExpiration = this.configService.get<string>('JWT_REFRESH_EXPIRATION', '7d');
+    const refreshSecret = authCfg?.refreshSecret ?? 'default-refresh-secret';
+    const refreshExpiration = authCfg?.refreshExpiration ?? '7d';
 
     const refreshToken = await this.jwtService.signAsync(payload, {
       secret: refreshSecret,
@@ -115,7 +117,7 @@ export class AuthService {
       },
     });
 
-    const accessExpiration = this.configService.get<string>('JWT_ACCESS_EXPIRATION', '15m');
+    const accessExpiration = authCfg?.accessExpiration ?? '15m';
     return {
       accessToken,
       refreshToken,
