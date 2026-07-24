@@ -4,39 +4,40 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export function CatalogsPage() {
-  const { data: categories, isLoading: catLoading } = useCategories();
-  const { data: statuses, isLoading: stLoading } = useStatuses();
-  const { data: priorities, isLoading: prLoading } = usePriorities();
-  const { data: tags, isLoading: tgLoading } = useTags();
+  const { data: categories, isLoading: cl } = useCategories();
+  const { data: statuses, isLoading: sl } = useStatuses();
+  const { data: priorities, isLoading: pl } = usePriorities();
+  const { data: tags, isLoading: tl } = useTags();
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Catálogos</h1>
-        <p className="text-muted-foreground">Categorías, prioridades, estados y etiquetas</p>
+        <p className="text-muted-foreground">Categorías, prioridades, estados y etiquetas del sistema</p>
       </div>
 
-      <Card>
-        <CardHeader><CardTitle className="text-base">Categorías</CardTitle></CardHeader>
-        <CardContent>
-          {catLoading ? <Skeleton className="h-8 w-full" /> : (
-            <div className="flex flex-wrap gap-2">
-              {categories?.map((c) => (
-                <Badge key={c.id} variant="secondary" className="text-sm px-3 py-1">{c.name}</Badge>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle className="text-base">Categorías</CardTitle></CardHeader>
+          <CardContent>
+            {cl ? <Skeleton className="h-20" /> : (
+              <div className="flex flex-wrap gap-2">
+                {categories?.map((c) => (
+                  <Badge key={c.id} variant={c.isActive ? 'secondary' : 'outline'} className="text-sm px-3 py-1">
+                    {c.name}{!c.isActive ? ' (inactivo)' : ''}
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader><CardTitle className="text-base">Prioridades</CardTitle></CardHeader>
           <CardContent>
-            {prLoading ? <Skeleton className="h-20" /> : (
+            {pl ? <Skeleton className="h-20" /> : (
               <div className="flex flex-col gap-1">
                 {priorities?.map((p) => (
-                  <span key={p.id} className="text-sm text-muted-foreground">{p.name}</span>
+                  <span key={p.id} className="text-sm text-muted-foreground">{p.name}{p.responseTimeTarget ? ` — ${p.responseTimeTarget}min` : ''}</span>
                 ))}
               </div>
             )}
@@ -45,11 +46,9 @@ export function CatalogsPage() {
         <Card>
           <CardHeader><CardTitle className="text-base">Estados</CardTitle></CardHeader>
           <CardContent>
-            {stLoading ? <Skeleton className="h-20" /> : (
+            {sl ? <Skeleton className="h-20" /> : (
               <div className="flex flex-col gap-1">
-                {statuses?.map((s) => (
-                  <span key={s.id} className="text-sm text-muted-foreground">{s.name}</span>
-                ))}
+                {statuses?.map((s) => <span key={s.id} className="text-sm text-muted-foreground">{s.name}</span>)}
               </div>
             )}
           </CardContent>
@@ -57,7 +56,7 @@ export function CatalogsPage() {
         <Card>
           <CardHeader><CardTitle className="text-base">Etiquetas</CardTitle></CardHeader>
           <CardContent>
-            {tgLoading ? <Skeleton className="h-20" /> : (
+            {tl ? <Skeleton className="h-20" /> : (
               <div className="flex flex-wrap gap-2">
                 {tags?.map((t) => (
                   <Badge key={t.id} variant="outline" className="text-xs" style={t.color ? { borderColor: t.color, color: t.color } : {}}>{t.name}</Badge>
