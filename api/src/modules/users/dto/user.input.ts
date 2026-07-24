@@ -31,3 +31,16 @@ export class UpdateUserInput extends PartialType(CreateUserInput) {
   @IsOptional()
   isActive?: boolean;
 }
+
+@InputType()
+export class ChangePasswordInput {
+  @Field()
+  @IsString()
+  @MinLength(6)
+  currentPassword: string;
+
+  @Field()
+  @IsString()
+  @MinLength(6)
+  newPassword: string;
+}

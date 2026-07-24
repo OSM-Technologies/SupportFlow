@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { CreateUserInput, UpdateUserInput } from '../dto/user.input';
@@ -85,10 +85,14 @@ export class UsersService {
     return this.mapUser(user);
   }
 
-  async update(id: string, input: UpdateUserInput) {
+  async update(id: string, input: UpdateUserInput, currentUserId?: string) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException('User not found');
+    }
+
+    if (currentUserId && id === currentUserId && input.isActive === false) {
+      throw new ForbiddenException('You cannot deactivate yourself');
     }
 
     const data: Record<string, unknown> = {};
@@ -109,7 +113,30 @@ export class UsersService {
     return this.mapUser(updated);
   }
 
-  async remove(id: string) {
+  async changePassword(id: string, currentPassword: string, newPassword: string) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (newPassword.length < 6) {
+      throw new BadRequestException('Password must be at least 6 characters');
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { password: hashedPassword },
+    });
+
+    return this.mapUser(updated);
+  }
+
+  async remove(id: string, currentUserId?: string) {
+    if (currentUserId && id === currentUserId) {
+      throw new ForbiddenException('You cannot delete yourself');
+    }
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException('User not found');

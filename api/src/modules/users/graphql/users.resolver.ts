@@ -1,8 +1,8 @@
-import { Resolver, Query, Mutation, Args, Int, ResolveField, Parent } from '@nestjs/graphql';
+import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { UsersService } from '../services/users.service';
 import { UserEntity } from '../entities/user.entity';
-import { CreateUserInput, UpdateUserInput } from '../dto/user.input';
+import { CreateUserInput, UpdateUserInput, ChangePasswordInput } from '../dto/user.input';
 import { UserRole } from '../enums/user-role.enum';
 import { PaginatedResponse } from '../../../infrastructure/graphql/types/paginated.type';
 import { GqlAuthGuard } from '../../../infrastructure/graphql/guards/gql-auth.guard';
@@ -57,14 +57,26 @@ export class UsersResolver {
   updateUser(
     @Args('id', { type: () => String }) id: string,
     @Args('input') input: UpdateUserInput,
+    @CurrentUser() currentUser: { id: string },
   ) {
-    return this.usersService.update(id, input);
+    return this.usersService.update(id, input, currentUser.id);
+  }
+
+  @Mutation(() => UserEntity)
+  changePassword(
+    @Args('input') input: ChangePasswordInput,
+    @CurrentUser() currentUser: { id: string },
+  ) {
+    return this.usersService.changePassword(currentUser.id, input.currentPassword, input.newPassword);
   }
 
   @Mutation(() => UserEntity)
   @UseGuards(RolesGuard)
   @Roles('ADMIN')
-  removeUser(@Args('id', { type: () => String }) id: string) {
-    return this.usersService.remove(id);
+  removeUser(
+    @Args('id', { type: () => String }) id: string,
+    @CurrentUser() currentUser: { id: string },
+  ) {
+    return this.usersService.remove(id, currentUser.id);
   }
 }
