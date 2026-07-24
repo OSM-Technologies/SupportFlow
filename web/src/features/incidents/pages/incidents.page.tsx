@@ -157,13 +157,17 @@ export function IncidentsPage() {
   });
 
   const handleCreate = async () => {
+    if (newIncident.title.length < 3 || newIncident.description.length < 10) {
+      toast.error('Titulo (min 3) y Descripcion (min 10 caracteres) son requeridos');
+      return;
+    }
     try {
       await createIncidentMutate({ variables: { input: newIncident } });
       setPagination({ pageIndex: 0, pageSize: 10 });
       setDialogOpen(false);
       setNewIncident({ title: '', description: '', category: '', priority: 'MEDIUM' });
       toast.success('Incidencia creada correctamente');
-    } catch {
+    } catch (e) {
       toast.error('Error al crear la incidencia');
     }
   };
@@ -190,41 +194,21 @@ export function IncidentsPage() {
             <div className="space-y-4 pt-4">
               <div className="space-y-2">
                 <Label htmlFor="title">Titulo</Label>
-                <Input
-                  id="title"
-                  value={newIncident.title}
-                  onChange={(e) => setNewIncident({ ...newIncident, title: e.target.value })}
-                />
+                <Input id="title" value={newIncident.title} onChange={(e) => setNewIncident({ ...newIncident, title: e.target.value })} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="description">Descripcion</Label>
-                <Textarea
-                  id="description"
-                  value={newIncident.description}
-                  onChange={(e) => setNewIncident({ ...newIncident, description: e.target.value })}
-                />
+                <Textarea id="description" value={newIncident.description} onChange={(e) => setNewIncident({ ...newIncident, description: e.target.value })} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="category">Categoria</Label>
-                <Input
-                  id="category"
-                  value={newIncident.category}
-                  onChange={(e) => setNewIncident({ ...newIncident, category: e.target.value })}
-                  placeholder="Hardware, Software, Redes, etc."
-                />
+                <Input id="category" value={newIncident.category} onChange={(e) => setNewIncident({ ...newIncident, category: e.target.value })} placeholder="Hardware, Software, Redes, etc." />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="priority">Prioridad</Label>
-                <Select
-                  value={newIncident.priority}
-                  onValueChange={(v) => setNewIncident({ ...newIncident, priority: v ?? 'MEDIUM' })}
-                >
+                <Select value={newIncident.priority} onValueChange={(v) => setNewIncident({ ...newIncident, priority: v ?? 'MEDIUM' })}>
                   <SelectTrigger>
-                    {newIncident.priority ? (
-                      <span>{PRIORITY_LABELS[newIncident.priority] ?? newIncident.priority}</span>
-                    ) : (
-                      <SelectValue placeholder="Seleccionar..." />
-                    )}
+                    {newIncident.priority ? (<span>{PRIORITY_LABELS[newIncident.priority] ?? newIncident.priority}</span>) : (<SelectValue placeholder="Seleccionar..." />)}
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="LOW">{PRIORITY_LABELS.LOW}</SelectItem>
