@@ -45,6 +45,7 @@ model User {
   permissionUsages    PermissionUsage[]
   incidentEvents      IncidentEvent[]
   incidentAttachments IncidentAttachment[]
+  reports             Report[]
 
   @@map("users")
 }
@@ -369,4 +370,27 @@ model IncidentAttachment {
 
   @@index([incidentId])
   @@map("incident_attachments")
+}
+
+model SystemSetting {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  key         String   @unique
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+model Report {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  type        String
+  generatedById String @db.ObjectId
+  storageKey  String
+  createdAt   DateTime @default(now())
+
+  generatedBy User @relation(fields: [generatedById], references: [id])
+
+  @@index([generatedById])
+  @@map("reports")
 }
