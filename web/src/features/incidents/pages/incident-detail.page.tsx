@@ -1,4 +1,6 @@
-import { useState, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
+import { useQuery } from '@apollo/client/react';
+import { gql } from '@apollo/client';
 import { useParams, useNavigate } from '@tanstack/react-router';
 import { useIncidentQuery, useUpdateStatusMutation, useAddCommentMutation, useIncidentEvents } from '@/features/incidents/api/incidents.api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,7 +15,6 @@ import { ArrowLeft, Send, Paperclip } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
-import { STATUS_LABELS, PRIORITY_LABELS, STATUS_COLORS, PRIORITY_COLORS } from '@/features/shared/constants';
 import type { Incident } from '@/features/shared/types';
 interface EventInfo { id: string; type: string; actorId: string; metadata?: Record<string, unknown>; createdAt: string; }
 
@@ -31,6 +32,16 @@ export function IncidentDetailPage() {
   const incident = (data as { incident?: Incident })?.incident;
   const events = (eventsData as { incidentEvents?: EventInfo[] })?.incidentEvents ?? [];
 
+  const { data: stData } = useQuery(gql`query { catalogStatuses { id name } }`, { fetchPolicy: 'cache-and-network' });
+  const { data: prData } = useQuery(gql`query { catalogPriorities { id name } }`, { fetchPolicy: 'cache-and-network' });
+  const { data: catData } = useQuery(gql`query { catalogCategories { id name } }`, { fetchPolicy: 'cache-and-network' });
+  const statuses = (stData as { catalogStatuses?: Array<{ id: string; name: string }> })?.catalogStatuses ?? [];
+  const priorities = (prData as { catalogPriorities?: Array<{ id: string; name: string }> })?.catalogPriorities ?? [];
+  const categories = (catData as { catalogCategories?: Array<{ id: string; name: string }> })?.catalogCategories ?? [];
+  const statusMap = useMemo(() => { const m: Record<string, string> = {}; statuses.forEach(s => { m[s.id] = s.name }); return m; }, [statuses]);
+  const priorityMap = useMemo(() => { const m: Record<string, string> = {}; priorities.forEach(p => { m[p.id] = p.name }); return m; }, [priorities]);
+  const categoryMap = useMemo(() => { const m: Record<string, string> = {}; categories.forEach(c => { m[c.id] = c.name }); return m; }, [categories]);
+
   if (isLoading) return <div className="space-y-6"><Skeleton className="h-8 w-64" /><Skeleton className="h-64 rounded-lg" /></div>;
   if (!incident) return null;
 
@@ -45,9 +56,9 @@ export function IncidentDetailPage() {
         <Button variant="ghost" size="icon" onClick={() => navigate({ to: '/incidents' })}><ArrowLeft className="size-5" /></Button>
         <div className="flex-1"><h1 className="text-2xl font-bold">{incident.title}</h1>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Badge variant="secondary" className={STATUS_COLORS[incident.statusId]}>{STATUS_LABELS[incident.statusId]}</Badge>
-            <Badge variant="secondary" className={PRIORITY_COLORS[incident.priorityId]}>{PRIORITY_LABELS[incident.priorityId]}</Badge>
-            <Badge variant="outline">{incident.categoryId}</Badge>
+            <Badge variant="secondary">{statusMap[incident.statusId] ?? incident.statusId}</Badge>
+            <Badge variant="secondary">{priorityMap[incident.priorityId] ?? incident.priorityId}</Badge>
+            <Badge variant="outline">{categoryMap[incident.categoryId] ?? incident.categoryId}</Badge>
           </div>
         </div>
       </div>
@@ -92,8 +103,8 @@ export function IncidentDetailPage() {
           <Card><CardHeader><CardTitle className="text-lg">Estado</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               <Select value={incident.statusId} onValueChange={(v) => v && updateStatusMutate({ variables: { id: incidentId, status: v } })}>
-                <SelectTrigger><span>{STATUS_LABELS[incident.statusId] ?? incident.statusId}</span></SelectTrigger>
-                <SelectContent><SelectItem value="PENDING">{STATUS_LABELS.PENDING}</SelectItem><SelectItem value="IN_PROGRESS">{STATUS_LABELS.IN_PROGRESS}</SelectItem><SelectItem value="RESOLVED">{STATUS_LABELS.RESOLVED}</SelectItem><SelectItem value="CLOSED">{STATUS_LABELS.CLOSED}</SelectItem></SelectContent>
+                <SelectTrigger><span>{statusMap[incident.statusId] ?? incident.statusId}</span></SelectTrigger>
+                <SelectContent>{statuses.map(s => (<SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>))}</SelectContent>
               </Select>
             </CardContent>
           </Card>
