@@ -1,9 +1,9 @@
 import { useQuery, useMutation, useApolloClient } from '@apollo/client/react';
 import { gql } from '@apollo/client';
 
-const USERS_QUERY = gql`query Users($page: Int!, $limit: Int!, $role: UserRole, $search: String) { users(page: $page, limit: $limit, role: $role, search: $search) { items { id email name role isActive createdAt updatedAt } total page limit totalPages } }`;
-const CREATE_USER = gql`mutation CreateUser($input: CreateUserInput!) { createUser(input: $input) { id email name role isActive createdAt } }`;
-const UPDATE_USER = gql`mutation UpdateUser($id: String!, $input: UpdateUserInput!) { updateUser(id: $id, input: $input) { id email name role isActive updatedAt } }`;
+const USERS_QUERY = gql`query Users($page: Int!, $limit: Int!, $role: UserRole, $search: String) { users(page: $page, limit: $limit, role: $role, search: $search) { items { id email name roleIdsActive createdAt updatedAt } total page limit totalPages } }`;
+const CREATE_USER = gql`mutation CreateUser($input: CreateUserInput!) { createUser(input: $input) { id email name roleIdsActive createdAt } }`;
+const UPDATE_USER = gql`mutation UpdateUser($id: String!, $input: UpdateUserInput!) { updateUser(id: $id, input: $input) { id email name roleIdsActive updatedAt } }`;
 const REMOVE_USER = gql`mutation RemoveUser($id: String!) { removeUser(id: $id) { id } }`;
 const CHANGE_PASSWORD = gql`mutation ChangePassword($id: String!, $input: ChangePasswordInput!) { changePassword(id: $id, input: $input) { id } }`;
 

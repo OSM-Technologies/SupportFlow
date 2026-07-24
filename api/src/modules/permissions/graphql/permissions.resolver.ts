@@ -3,7 +3,7 @@ import { UseGuards } from '@nestjs/common';
 import { GqlAuthGuard } from '../../../infrastructure/graphql/guards/gql-auth.guard';
 import { CurrentUser } from '../../../infrastructure/graphql/decorators/current-user.decorator';
 import { ObjectType, Field, InputType } from '@nestjs/graphql';
-import { IsString, IsOptional, IsInt, IsEnum } from 'class-validator';
+import { IsString, IsOptional, IsInt, IsEnum, IsArray } from 'class-validator';
 import { PermissionsService } from '../services/permissions.service';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 
@@ -35,7 +35,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 @InputType() class RoleInput {
   @Field() @IsString() name: string;
   @Field({ nullable: true }) @IsString() @IsOptional() description?: string;
-  @Field(() => [String]) permissionIds: string[];
+  @Field(() => [String]) @IsArray() @IsString({ each: true }) permissionIds: string[];
 }
 
 @Resolver()

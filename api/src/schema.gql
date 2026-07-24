@@ -73,11 +73,9 @@ input CreateCommentInput {
 }
 
 input CreateIncidentInput {
-  category: String!
-  categoryId: String
+  categoryId: String!
   description: String!
-  priority: IncidentPriority! = MEDIUM
-  priorityId: String
+  priorityId: String!
   subcategoryId: String
   title: String!
 }
@@ -86,7 +84,7 @@ input CreateUserInput {
   email: String!
   name: String!
   password: String!
-  role: UserRole! = USER
+  roleId: String!
 }
 
 type DashboardMetrics {
@@ -107,8 +105,7 @@ scalar Date
 type Incident {
   assignedTo: User
   assignedToId: String
-  category: String!
-  categoryId: String
+  categoryId: String!
   closedAt: Date
   comments: [Comment!]!
   createdAt: Date!
@@ -116,11 +113,9 @@ type Incident {
   createdById: String!
   description: String!
   id: ID!
-  priority: IncidentPriority!
-  priorityId: String
+  priorityId: String!
   resolvedAt: Date
-  status: IncidentStatus!
-  statusId: String
+  statusId: String!
   subcategoryId: String
   title: String!
   updatedAt: Date!
@@ -137,19 +132,11 @@ type IncidentEvent {
 
 input IncidentFilterInput {
   assignedToId: String
-  category: String
+  categoryId: String
   createdById: String
-  priority: IncidentPriority
+  priorityId: String
   search: String
-  status: String
-}
-
-"""Incident priorities"""
-enum IncidentPriority {
-  CRITICAL
-  HIGH
-  LOW
-  MEDIUM
+  statusId: String
 }
 
 input IncidentSortInput {
@@ -322,10 +309,8 @@ type TechnicianCount {
 
 input UpdateIncidentInput {
   assignedToId: String
-  category: String
   categoryId: String
   description: String
-  priority: IncidentPriority
   priorityId: String
   statusId: String
   subcategoryId: String
@@ -336,7 +321,7 @@ input UpdateUserInput {
   email: String
   isActive: Boolean
   name: String
-  role: UserRole
+  roleId: String
 }
 
 type User {
@@ -345,7 +330,8 @@ type User {
   id: ID!
   isActive: Boolean!
   name: String!
-  role: UserRole!
+  role: String!
+  roleId: String!
   updatedAt: Date!
 }
 

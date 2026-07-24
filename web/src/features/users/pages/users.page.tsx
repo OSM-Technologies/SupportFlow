@@ -7,6 +7,8 @@ import {
   type PaginationState,
 } from '@tanstack/react-table';
 import { useUsersQuery, useCreateUserMutation, useUpdateUserMutation, useChangePasswordMutation } from '@/features/users/api/users.api';
+import { useQuery } from '@apollo/client/react';
+import { gql } from '@apollo/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -48,7 +50,7 @@ export function UsersPage() {
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'USER' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', roleId: '' });
 
   const { data: usersData, loading: isLoading } = useUsersQuery(pagination.pageIndex + 1, pagination.pageSize, roleFilter !== 'all' ? roleFilter : undefined, search || undefined);
   const data = (usersData as { users?: { items: User[]; total: number; totalPages: number } })?.users;
@@ -58,6 +60,9 @@ export function UsersPage() {
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [passwordTarget, setPasswordTarget] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState('');
+
+  const { data: rolesData } = useQuery(gql`query { roles { id name description } }`, { fetchPolicy: 'cache-and-network' });
+  const roles = (rolesData as { roles?: Array<{ id: string; name: string; description: string }> })?.roles ?? [];
 
   const columns = [
     columnHelper.accessor('name', { header: 'Nombre', cell: (info) => info.getValue() }),
@@ -95,12 +100,7 @@ export function UsersPage() {
             size="icon"
             onClick={() => {
               setEditingUser(info.row.original);
-              setForm({
-                name: info.row.original.name,
-                email: info.row.original.email,
-                password: '',
-                role: info.row.original.role,
-              });
+              setForm({ name: info.row.original.name, email: info.row.original.email, password: '', roleId: info.row.original.roleId });
               setDialogOpen(true);
             }}
           >
@@ -137,9 +137,9 @@ export function UsersPage() {
       const { password: _p, ...rest } = form;
       await updateUserMutate({ variables: { id: editingUser.id, input: rest } });
     } else {
-      await createUserMutate({ variables: { input: form } });
+      await createUserMutate({ variables: { input: { name: form.name, email: form.email, password: form.password, roleId: form.roleId } } });
     }
-    setDialogOpen(false); setEditingUser(null); setForm({ name: '', email: '', password: '', role: 'USER' });
+    setDialogOpen(false); setEditingUser(null); setForm({ name: '', email: '', password: '', roleId: '' });
   };
   const handlePasswordChange = async () => {
     if (!passwordTarget || !newPassword) return;
@@ -149,7 +149,7 @@ export function UsersPage() {
 
   const openCreate = () => {
     setEditingUser(null);
-    setForm({ name: '', email: '', password: '', role: 'USER' });
+    setForm({ name: '', email: '', password: '', roleId: '' });
     setDialogOpen(true);
   };
 
@@ -189,15 +189,9 @@ export function UsersPage() {
               )}
               <div className="space-y-2">
                 <Label htmlFor="role">Rol</Label>
-                <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v ?? 'USER' })}>
-                  <SelectTrigger>
-                    <span>{ROLE_LABELS[form.role] ?? form.role}</span>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ADMIN">{ROLE_LABELS.ADMIN}</SelectItem>
-                    <SelectItem value="TECHNICIAN">{ROLE_LABELS.TECHNICIAN}</SelectItem>
-                    <SelectItem value="USER">{ROLE_LABELS.USER}</SelectItem>
-                  </SelectContent>
+                <Select value={form.roleId} onValueChange={(v) => setForm({ ...form, roleId: v ?? '' })}>
+                  <SelectTrigger><span>{roles?.find(r => r.id === form.roleId)?.name ?? 'Seleccionar rol...'}</span></SelectTrigger>
+                  <SelectContent>{roles.map(r => (<SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>))}</SelectContent>
                 </Select>
               </div>
               <Button className="w-full" onClick={handleSave}>

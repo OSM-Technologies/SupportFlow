@@ -1,11 +1,11 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation, useApolloClient } from '@apollo/client/react';
 
-const INCIDENTS_QUERY = gql` query Incidents($page: Int!, $limit: Int!, $filter: IncidentFilterInput, $sort: IncidentSortInput) { incidents(page: $page, limit: $limit, filter: $filter, sort: $sort) { items { id title description category priority status createdById assignedToId createdAt updatedAt createdBy { id name email role } assignedTo { id name email role } comments { id content authorId createdAt updatedAt } } total page limit totalPages } } `;
-const INCIDENT_QUERY = gql` query Incident($id: String!) { incident(id: $id) { id title description category priority status createdById assignedToId createdAt updatedAt createdBy { id name email role } assignedTo { id name email role } comments { id content authorId createdAt updatedAt } } } `;
-const CREATE_INCIDENT = gql` mutation CreateIncident($input: CreateIncidentInput!) { createIncident(input: $input) { id title description category priority status createdAt updatedAt } } `;
-const UPDATE_INCIDENT = gql` mutation UpdateIncident($id: String!, $input: UpdateIncidentInput!) { updateIncident(id: $id, input: $input) { id title description category priority status assignedToId updatedAt } } `;
-const UPDATE_STATUS = gql` mutation UpdateIncidentStatus($id: String!, $status: IncidentStatus!) { updateIncidentStatus(id: $id, status: $status) { id status updatedAt } } `;
+const INCIDENTS_QUERY = gql` query Incidents($page: Int!, $limit: Int!, $filter: IncidentFilterInput, $sort: IncidentSortInput) { incidents(page: $page, limit: $limit, filter: $filter, sort: $sort) { items { id title description categoryId priorityId statusId createdById assignedToId createdAt updatedAt createdBy { id name email role } assignedTo { id name email role } comments { id content authorId createdAt updatedAt } } total page limit totalPages } } `;
+const INCIDENT_QUERY = gql` query Incident($id: String!) { incident(id: $id) { id title description categoryId priorityId statusId createdById assignedToId createdAt updatedAt createdBy { id name email role } assignedTo { id name email role } comments { id content authorId createdAt updatedAt } } } `;
+const CREATE_INCIDENT = gql` mutation CreateIncident($input: CreateIncidentInput!) { createIncident(input: $input) { id title description categoryId priorityId statusId createdAt updatedAt } } `;
+const UPDATE_INCIDENT = gql` mutation UpdateIncident($id: String!, $input: UpdateIncidentInput!) { updateIncident(id: $id, input: $input) { id title description categoryId priorityId statusId assignedToId updatedAt } } `;
+const UPDATE_STATUS = gql` mutation UpdateIncidentStatus($id: String!, $status: IncidentStatus!) { updateIncidentStatus(id: $id, status: $status) { id statusId updatedAt } } `;
 const ADD_COMMENT = gql` mutation AddComment($input: CreateCommentInput!) { addComment(input: $input) { id content authorId incidentId createdAt } } `;
 const INCIDENT_EVENTS = gql` query IncidentEvents($incidentId: String!) { incidentEvents(incidentId: $incidentId) { id type actorId metadata createdAt } } `;
 
