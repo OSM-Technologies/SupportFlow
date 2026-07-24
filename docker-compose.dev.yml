@@ -1,0 +1,54 @@
+services:
+  mongodb:
+    image: mongo:8
+    container_name: supportflow-mongo-dev
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data-dev:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: supportflow
+
+  api:
+    build:
+      context: ./api
+    container_name: supportflow-api-dev
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./api/src:/app/src
+      - ./api/prisma:/app/prisma
+      - ./api/prisma.config.ts:/app/prisma.config.ts
+    environment:
+      DATABASE_URL: mongodb://mongodb:27017/supportflow
+      JWT_ACCESS_SECRET: super-secret-access-key-change-in-production
+      JWT_REFRESH_SECRET: super-secret-refresh-key-change-in-production
+      JWT_ACCESS_EXPIRATION: 15m
+      JWT_REFRESH_EXPIRATION: 7d
+      PORT: 3000
+    depends_on:
+      - mongodb
+    command: >
+      sh -c "
+        npm ci &&
+        npx prisma generate &&
+        npm run start:dev
+      "
+
+  web:
+    build:
+      context: ./web
+    container_name: supportflow-web-dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./web/src:/app/src
+      - ./web/index.html:/app/index.html
+      - ./web/vite.config.ts:/app/vite.config.ts
+    environment:
+      VITE_API_URL: http://localhost:3000
+    depends_on:
+      - api
+
+volumes:
+  mongo-data-dev:
