@@ -1,36 +1,40 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { gqlRequest } from '@/lib/graphql';
+import { useQuery, useMutation, useApolloClient } from '@apollo/client/react';
+import { gql } from '@apollo/client';
 
-interface CatalogItem {
-  id: string; name: string; description?: string | null;
-  isActive?: boolean; order?: number; color?: string | null;
-  responseTimeTarget?: number | null;
-}
-
-const CATEGORIES_QUERY = `query { catalogCategories { id name description isActive order } }`;
-const STATUSES_QUERY = `query { catalogStatuses { id name description order } }`;
-const PRIORITIES_QUERY = `query { catalogPriorities { id name description order responseTimeTarget } }`;
-const TAGS_QUERY = `query { catalogTags { id name color isActive } }`;
-const UPDATE_CATEGORY = `mutation UpdateCategory($id: String!, $input: MutationInput!) { updateCategory(id: $id, input: $input) { id name } }`;
-const CREATE_TAG = `mutation CreateTag($input: MutationInput!) { createTag(input: $input) { id name color } }`;
+const CATEGORIES_QUERY = gql`query { catalogCategories { id name description isActive order } }`;
+const STATUSES_QUERY = gql`query { catalogStatuses { id name description order } }`;
+const PRIORITIES_QUERY = gql`query { catalogPriorities { id name description order responseTimeTarget } }`;
+const TAGS_QUERY = gql`query { catalogTags { id name color isActive } }`;
+const CREATE_CATEGORY = gql`mutation CreateCategory($input: CatInput!) { createCategory(input: $input) { id name } }`;
+const UPDATE_CATEGORY = gql`mutation UpdateCategory($id: String!, $input: CatInput!) { updateCategory(id: $id, input: $input) { id name } }`;
+const CREATE_TAG = gql`mutation CreateTag($input: CatInput!) { createTag(input: $input) { id name color } }`;
+const UPDATE_TAG = gql`mutation UpdateTag($id: String!, $input: CatInput!) { updateTag(id: $id, input: $input) { id name } }`;
 
 export function useCategories() {
-  return useQuery({ queryKey: ['catalog', 'categories'], queryFn: () => gqlRequest<{ catalogCategories: CatalogItem[] }>(CATEGORIES_QUERY), select: (d) => d.catalogCategories });
+  return useQuery(CATEGORIES_QUERY, { fetchPolicy: 'cache-and-network' });
 }
 export function useStatuses() {
-  return useQuery({ queryKey: ['catalog', 'statuses'], queryFn: () => gqlRequest<{ catalogStatuses: CatalogItem[] }>(STATUSES_QUERY), select: (d) => d.catalogStatuses });
+  return useQuery(STATUSES_QUERY, { fetchPolicy: 'cache-and-network' });
 }
 export function usePriorities() {
-  return useQuery({ queryKey: ['catalog', 'priorities'], queryFn: () => gqlRequest<{ catalogPriorities: CatalogItem[] }>(PRIORITIES_QUERY), select: (d) => d.catalogPriorities });
+  return useQuery(PRIORITIES_QUERY, { fetchPolicy: 'cache-and-network' });
 }
 export function useTags() {
-  return useQuery({ queryKey: ['catalog', 'tags'], queryFn: () => gqlRequest<{ catalogTags: CatalogItem[] }>(TAGS_QUERY), select: (d) => d.catalogTags });
+  return useQuery(TAGS_QUERY, { fetchPolicy: 'cache-and-network' });
+}
+export function useCreateCategory() {
+  const client = useApolloClient();
+  return useMutation(CREATE_CATEGORY, { onCompleted: () => client.refetchQueries({ include: ['catalogCategories'] }) });
 }
 export function useUpdateCategory() {
-  const qc = useQueryClient();
-  return useMutation({ mutationFn: ({ id, input }: { id: string; input: Record<string, unknown> }) => gqlRequest(UPDATE_CATEGORY, { id, input }), onSuccess: () => qc.invalidateQueries({ queryKey: ['catalog'] }) });
+  const client = useApolloClient();
+  return useMutation(UPDATE_CATEGORY, { onCompleted: () => client.refetchQueries({ include: ['catalogCategories'] }) });
 }
 export function useCreateTag() {
-  const qc = useQueryClient();
-  return useMutation({ mutationFn: (input: Record<string, unknown>) => gqlRequest(CREATE_TAG, { input }), onSuccess: () => qc.invalidateQueries({ queryKey: ['catalog'] }) });
+  const client = useApolloClient();
+  return useMutation(CREATE_TAG, { onCompleted: () => client.refetchQueries({ include: ['catalogTags'] }) });
+}
+export function useUpdateTag() {
+  const client = useApolloClient();
+  return useMutation(UPDATE_TAG, { onCompleted: () => client.refetchQueries({ include: ['catalogTags'] }) });
 }

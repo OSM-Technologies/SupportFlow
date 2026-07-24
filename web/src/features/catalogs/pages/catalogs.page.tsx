@@ -4,10 +4,14 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export function CatalogsPage() {
-  const { data: categories, isLoading: cl } = useCategories();
-  const { data: statuses, isLoading: sl } = useStatuses();
-  const { data: priorities, isLoading: pl } = usePriorities();
-  const { data: tags, isLoading: tl } = useTags();
+  const { data: catData, loading: cl } = useCategories();
+  const { data: stData, loading: sl } = useStatuses();
+  const { data: prData, loading: pl } = usePriorities();
+  const { data: tgData, loading: tl } = useTags();
+  const categories = (catData as { catalogCategories?: Array<{ id: string; name: string; isActive: boolean; description?: string }> })?.catalogCategories;
+  const statuses = (stData as { catalogStatuses?: Array<{ id: string; name: string }> })?.catalogStatuses;
+  const priorities = (prData as { catalogPriorities?: Array<{ id: string; name: string; responseTimeTarget?: number }> })?.catalogPriorities;
+  const tags = (tgData as { catalogTags?: Array<{ id: string; name: string; color?: string }> })?.catalogTags;
 
   return (
     <div className="space-y-6">

@@ -6,7 +6,7 @@ import {
   flexRender,
   type PaginationState,
 } from '@tanstack/react-table';
-import { useUsers, useCreateUser, useUpdateUser, useChangePassword } from '@/features/users/api/users.api';
+import { useUsersQuery, useCreateUserMutation, useUpdateUserMutation, useChangePasswordMutation } from '@/features/users/api/users.api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -50,15 +50,11 @@ export function UsersPage() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'USER' });
 
-  const { data, isLoading } = useUsers(
-    pagination.pageIndex + 1,
-    pagination.pageSize,
-    roleFilter !== 'all' ? roleFilter : undefined,
-    search || undefined,
-  );
-  const createUser = useCreateUser();
-  const updateUser = useUpdateUser();
-  const changePassword = useChangePassword();
+  const { data: usersData, loading: isLoading } = useUsersQuery(pagination.pageIndex + 1, pagination.pageSize, roleFilter !== 'all' ? roleFilter : undefined, search || undefined);
+  const data = (usersData as { users?: { items: User[]; total: number; totalPages: number } })?.users;
+  const [createUserMutate] = useCreateUserMutation();
+  const [updateUserMutate] = useUpdateUserMutation();
+  const [changePasswordMutate] = useChangePasswordMutation();
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [passwordTarget, setPasswordTarget] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState('');
@@ -80,7 +76,7 @@ export function UsersPage() {
         <Switch
           checked={info.getValue()}
           onCheckedChange={(checked) =>
-            updateUser.mutate({ id: info.row.original.id, input: { isActive: checked } })
+            updateUserMutate({ variables: { id: info.row.original.id, input: { isActive: checked } } })
           }
         />
       ),
@@ -139,20 +135,16 @@ export function UsersPage() {
   const handleSave = async () => {
     if (editingUser) {
       const { password: _p, ...rest } = form;
-      await updateUser.mutateAsync({ id: editingUser.id, input: rest });
+      await updateUserMutate({ variables: { id: editingUser.id, input: rest } });
     } else {
-      await createUser.mutateAsync(form);
+      await createUserMutate({ variables: { input: form } });
     }
-    setDialogOpen(false);
-    setEditingUser(null);
-    setForm({ name: '', email: '', password: '', role: 'USER' });
+    setDialogOpen(false); setEditingUser(null); setForm({ name: '', email: '', password: '', role: 'USER' });
   };
-
   const handlePasswordChange = async () => {
     if (!passwordTarget || !newPassword) return;
-    await changePassword.mutateAsync({ id: passwordTarget.id, newPassword });
-    setPasswordDialogOpen(false);
-    setPasswordTarget(null);
+    await changePasswordMutate({ variables: { id: passwordTarget.id, input: { newPassword } } });
+    setPasswordDialogOpen(false); setPasswordTarget(null);
   };
 
   const openCreate = () => {
@@ -334,8 +326,8 @@ export function UsersPage() {
                 placeholder="Minimo 6 caracteres"
               />
             </div>
-            <Button className="w-full" onClick={handlePasswordChange} disabled={changePassword.isPending}>
-              {changePassword.isPending ? 'Cambiando...' : 'Cambiar Contrasena'}
+            <Button className="w-full" onClick={handlePasswordChange} disabled={false}>
+              Cambiar Contrasena
             </Button>
           </div>
         </DialogContent>

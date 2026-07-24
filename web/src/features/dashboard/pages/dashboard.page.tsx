@@ -18,7 +18,8 @@ function formatMonth(month: string): string {
 }
 
 export function DashboardPage() {
-  const { data: metrics, isLoading } = useDashboardMetrics();
+  const { data: metricsData, loading: isLoading } = useDashboardMetrics();
+  const metrics = (metricsData as { dashboardMetrics?: { totalIncidents: number; byStatus: Array<{ status: string; count: number }>; byPriority: Array<{ priority: string; count: number }>; byCategory: Array<{ category: string; count: number }>; byTechnician: Array<{ technicianId: string; count: number }>; byMonth: Array<{ month: string; count: number }>; userStats: { total: number; byRole: Array<{ role: string; count: number }> }; resolutionRate: number; avgResolutionDays: number } })?.dashboardMetrics;
 
   if (isLoading) {
     return (

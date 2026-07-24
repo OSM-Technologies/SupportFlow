@@ -39,8 +39,10 @@ export function IncidentsPage() {
 
   const { data: queryData, loading: isLoading } = useIncidentsQuery(pagination.pageIndex + 1, pagination.pageSize, filter, sort);
   const [createIncidentMutate, { loading: isCreating }] = useCreateIncidentMutation();
-  const { data: categories } = useCategories();
-  const { data: priorities } = usePriorities();
+  const { data: catData } = useCategories();
+  const { data: prData } = usePriorities();
+  const categories = (catData as { catalogCategories?: Array<{ id: string; name: string }> })?.catalogCategories;
+  const priorities = (prData as { catalogPriorities?: Array<{ id: string; name: string }> })?.catalogPriorities;
 
   const data = (queryData as Record<string, unknown>)?.incidents as { items: Incident[]; total: number; totalPages: number } | undefined;
 

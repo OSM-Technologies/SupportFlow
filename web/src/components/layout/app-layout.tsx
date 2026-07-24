@@ -14,8 +14,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { LogOut, Menu, X, Sun, Moon, AlertCircle, Bell } from 'lucide-react';
 import { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { gqlRequest } from '@/lib/graphql';
+import { useQuery } from '@apollo/client/react';
+import { gql } from '@apollo/client';
 import { ROLE_LABELS } from '@/features/shared/constants';
 import { useTheme } from '@/lib/theme';
 import { navigationConfig, categoryLabels } from '@/config/navigation';
@@ -59,12 +59,11 @@ export function AppLayout({ children }: AppLayoutProps) {
     .toUpperCase()
     .slice(0, 2) ?? 'U';
 
-  const { data: unreadCount } = useQuery({
-    queryKey: ['unreadNotifications'],
-    queryFn: () => gqlRequest<{ unreadNotificationCount: number }>(`query { unreadNotificationCount }`).then(d => d.unreadNotificationCount),
-    refetchInterval: 30000,
-    enabled: !!user,
+  const { data: notifData } = useQuery(gql`query UnreadCount { unreadNotificationCount }`, {
+    pollInterval: 30000,
+    skip: !user,
   });
+  const unreadCount = (notifData as { unreadNotificationCount?: number })?.unreadNotificationCount;
 
   return (
     <div className="flex h-screen bg-background">

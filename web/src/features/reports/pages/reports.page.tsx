@@ -22,8 +22,11 @@ export function ReportsPage() {
 
   const isAdmin = user?.role === 'ADMIN';
 
-  const { data: technicians, isLoading: techniciansLoading } = useTechniciansList();
-  const { data: users, isLoading: usersLoading } = useUsersList(isAdmin);
+  const { data: techData, loading: techniciansLoading } = useTechniciansList();
+  const { data: userData, loading: usersLoading } = useUsersList(isAdmin);
+
+  const technicians = (techData as { technicians?: Array<{ id: string; name: string; email: string }> })?.technicians;
+  const users = (userData as { users?: { items: Array<{ id: string; name: string; email: string }> } })?.users?.items;
 
   const selectedUser = users?.find((u) => u.id === userId);
   const selectedTechnician = technicians?.find((t) => t.id === technicianId);
