@@ -1,5 +1,5 @@
 import { useDashboardMetrics } from '@/features/dashboard/api/dashboard.api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   AlertCircle,
@@ -26,18 +26,15 @@ import {
   Legend,
 } from 'recharts';
 
-const PRIORITY_COLORS: Record<string, string> = {
-  LOW: '#3b82f6',
-  MEDIUM: '#eab308',
-  HIGH: '#f97316',
-  CRITICAL: '#ef4444',
-};
-
-const STATUS_COLORS: Record<string, string> = {
+const CHART_COLORS = {
   PENDING: '#9ca3af',
   IN_PROGRESS: '#3b82f6',
   RESOLVED: '#22c55e',
   CLOSED: '#a855f7',
+  LOW: '#60a5fa',
+  MEDIUM: '#facc15',
+  HIGH: '#f97316',
+  CRITICAL: '#ef4444',
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -59,6 +56,30 @@ function formatMonth(month: string): string {
   const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   return `${months[parseInt(m, 10) - 1]} ${y}`;
 }
+
+const ChartTooltip = ({ active, payload, label, suffix = 'incidencias' }: {
+  active?: boolean;
+  payload?: Array<{ name: string; value: number; color: string }>;
+  label?: string;
+  suffix?: string;
+}) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-lg border bg-card px-3 py-2 text-sm shadow-sm">
+      {label && <p className="mb-1 font-medium text-foreground">{label}</p>}
+      {payload.map((entry) => (
+        <div key={entry.name} className="flex items-center gap-2">
+          <span
+            className="size-2.5 rounded-full"
+            style={{ backgroundColor: entry.color }}
+          />
+          <span className="text-muted-foreground">{entry.name}:</span>
+          <span className="font-medium tabular-nums">{entry.value} {suffix}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
 
 export function DashboardPage() {
   const { data: metrics, isLoading } = useDashboardMetrics();
@@ -84,7 +105,6 @@ export function DashboardPage() {
 
   const pendingCount = metrics.byStatus.find((s) => s.status === 'PENDING')?.count ?? 0;
   const inProgressCount = metrics.byStatus.find((s) => s.status === 'IN_PROGRESS')?.count ?? 0;
-  const openCount = pendingCount + inProgressCount;
   const resolvedCount = metrics.byStatus.find((s) => s.status === 'RESOLVED')?.count ?? 0;
   const closedCount = metrics.byStatus.find((s) => s.status === 'CLOSED')?.count ?? 0;
   const criticalCount = metrics.byPriority.find((p) => p.priority === 'CRITICAL')?.count ?? 0;
@@ -92,13 +112,14 @@ export function DashboardPage() {
   const statusData = metrics.byStatus.map((s) => ({
     name: STATUS_LABELS[s.status] ?? s.status,
     value: s.count,
-    color: STATUS_COLORS[s.status] ?? '#6b7280',
+    color: CHART_COLORS[s.status as keyof typeof CHART_COLORS] ?? CHART_COLORS.PENDING,
   }));
 
   const priorityData = metrics.byPriority.map((p) => ({
     name: PRIORITY_LABELS[p.priority] ?? p.priority,
     value: p.count,
-    color: PRIORITY_COLORS[p.priority] ?? '#6b7280',
+    color: CHART_COLORS[p.priority as keyof typeof CHART_COLORS] ?? CHART_COLORS.MEDIUM,
+    innerColor: CHART_COLORS[p.priority as keyof typeof CHART_COLORS] ?? CHART_COLORS.MEDIUM,
   }));
 
   const categoryData = metrics.byCategory.map((c) => ({
@@ -119,7 +140,7 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Dashboard</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-muted-foreground">Resumen del sistema de incidencias</p>
       </div>
 
@@ -141,7 +162,7 @@ export function DashboardPage() {
             <Clock className="size-4 text-amber-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{openCount}</div>
+            <div className="text-2xl font-bold">{pendingCount + inProgressCount}</div>
             <p className="text-xs text-muted-foreground">
               {pendingCount} pendientes, {inProgressCount} en progreso
             </p>
@@ -167,7 +188,7 @@ export function DashboardPage() {
             <AlertTriangle className="size-4 text-red-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{criticalCount}</div>
+            <div className="text-2xl font-bold text-destructive">{criticalCount}</div>
             <p className="text-xs text-muted-foreground">Prioridad critica</p>
           </CardContent>
         </Card>
@@ -176,29 +197,32 @@ export function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Incidencias por Estado</CardTitle>
+            <CardTitle>Incidencias por Estado</CardTitle>
+            <CardDescription>Distribucion del total de incidencias</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
+            <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={statusData}
                     cx="50%"
                     cy="50%"
-                    innerRadius={60}
-                    outerRadius={90}
-                    paddingAngle={3}
+                    innerRadius={64}
+                    outerRadius={96}
+                    paddingAngle={4}
                     dataKey="value"
+                    strokeWidth={1}
+                    stroke="#ffffff"
                   >
                     {statusData.map((entry) => (
                       <Cell key={entry.name} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip
-                    formatter={(value) => [`${value ?? 0} incidencias`, 'Cantidad']}
+                  <Tooltip content={<ChartTooltip />} />
+                  <Legend
+                    formatter={(value) => <span className="text-sm text-foreground">{value}</span>}
                   />
-                  <Legend />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -207,19 +231,29 @@ export function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Incidencias por Prioridad</CardTitle>
+            <CardTitle>Incidencias por Prioridad</CardTitle>
+            <CardDescription>Cantidad segun nivel de urgencia</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
+            <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={priorityData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="name" fontSize={12} tickLine={false} />
-                  <YAxis fontSize={12} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    formatter={(value) => [`${value ?? 0} incidencias`, 'Cantidad']}
+                <BarChart data={priorityData} margin={{ top: 0, right: 0, bottom: 0, left: -20 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                  <XAxis
+                    dataKey="name"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: '#6b7280' }}
                   />
-                  <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={60}>
+                  <YAxis
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: '#6b7280' }}
+                  />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={64}>
                     {priorityData.map((entry) => (
                       <Cell key={entry.name} fill={entry.color} />
                     ))}
@@ -231,28 +265,38 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
+      <div className="grid gap-4 md:grid-cols-5">
+        <Card className="md:col-span-3">
           <CardHeader>
-            <CardTitle className="text-sm">Tendencia Mensual</CardTitle>
+            <CardTitle>Tendencia Mensual</CardTitle>
+            <CardDescription>Evolucion de incidencias en los ultimos meses</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
+            <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={monthData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="name" fontSize={11} tickLine={false} />
-                  <YAxis fontSize={12} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    formatter={(value) => [`${value ?? 0} incidencias`, 'Cantidad']}
+                <LineChart data={monthData} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                  <XAxis
+                    dataKey="name"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: '#6b7280' }}
                   />
+                  <YAxis
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: '#6b7280' }}
+                  />
+                  <Tooltip content={<ChartTooltip />} />
                   <Line
                     type="monotone"
                     dataKey="count"
                     stroke="#3b82f6"
-                    strokeWidth={2}
-                    dot={{ fill: '#3b82f6', r: 4 }}
-                    activeDot={{ r: 6 }}
+                    strokeWidth={2.5}
+                    dot={{ fill: '#3b82f6', r: 4, strokeWidth: 2, stroke: '#ffffff' }}
+                    activeDot={{ r: 6, strokeWidth: 2, stroke: '#ffffff' }}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -260,86 +304,77 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="md:col-span-2">
           <CardHeader>
-            <CardTitle className="text-sm">Por Categoria</CardTitle>
+            <CardTitle>Indicadores</CardTitle>
+            <CardDescription>Metricas clave del sistema</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={categoryData} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                  <XAxis type="number" fontSize={12} tickLine={false} />
-                  <YAxis
-                    dataKey="name"
-                    type="category"
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    width={80}
-                  />
-                  <Tooltip
-                    formatter={(value) => [`${value ?? 0} incidencias`, 'Cantidad']}
-                  />
-                  <Bar dataKey="count" fill="#3b82f6" radius={[0, 4, 4, 0]} maxBarSize={30} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Indicadores</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between rounded-lg bg-blue-50 p-3 dark:bg-blue-950">
-              <div className="flex items-center gap-2">
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between rounded-lg bg-blue-50 px-4 py-3 dark:bg-blue-950">
+              <div className="flex items-center gap-3">
                 <TrendingUp className="size-5 text-blue-600" />
                 <span className="text-sm font-medium">Tasa de resolucion</span>
               </div>
               <span className="text-lg font-bold text-blue-600">{metrics.resolutionRate}%</span>
             </div>
-            <div className="flex items-center justify-between rounded-lg bg-amber-50 p-3 dark:bg-amber-950">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between rounded-lg bg-amber-50 px-4 py-3 dark:bg-amber-950">
+              <div className="flex items-center gap-3">
                 <Zap className="size-5 text-amber-600" />
                 <span className="text-sm font-medium">Promedio resolucion</span>
               </div>
               <span className="text-lg font-bold text-amber-600">{metrics.avgResolutionDays} dias</span>
             </div>
-            <div className="flex items-center justify-between rounded-lg bg-green-50 p-3 dark:bg-green-950">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between rounded-lg bg-green-50 px-4 py-3 dark:bg-green-950">
+              <div className="flex items-center gap-3">
                 <Users className="size-5 text-green-600" />
                 <span className="text-sm font-medium">Total usuarios</span>
               </div>
               <span className="text-lg font-bold text-green-600">{metrics.userStats.total}</span>
             </div>
-          </CardContent>
-        </Card>
 
-        <Card className="md:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-sm">Incidencias por Tecnico</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={technicianData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="name" fontSize={12} tickLine={false} />
-                  <YAxis fontSize={12} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    formatter={(value) => [`${value ?? 0} incidencias`, 'Asignadas']}
-                  />
-                  <Bar dataKey="count" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={60} />
-                </BarChart>
-              </ResponsiveContainer>
+            <div className="border-t pt-3">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">Incidencias por Tecnico</p>
+              <div className="h-32">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={technicianData} margin={{ top: 0, right: 0, bottom: 0, left: -20 }}>
+                    <XAxis dataKey="name" fontSize={10} tickLine={false} axisLine={false} />
+                    <Tooltip content={<ChartTooltip suffix="asignadas" />} />
+                    <Bar dataKey="count" fill="#a855f7" radius={[4, 4, 0, 0]} maxBarSize={48} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Incidencias por Categoria</CardTitle>
+          <CardDescription>Desglose por tipo de incidencia</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={categoryData} layout="vertical" margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e5e7eb" />
+                <XAxis type="number" fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis
+                  dataKey="name"
+                  type="category"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                  width={90}
+                  tick={{ fill: '#111827' }}
+                />
+                <Tooltip content={<ChartTooltip />} />
+                <Bar dataKey="count" fill="#3b82f6" radius={[0, 4, 4, 0]} maxBarSize={32} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

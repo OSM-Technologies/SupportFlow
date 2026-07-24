@@ -4,10 +4,12 @@ import {
   Param,
   Res,
   UseGuards,
+  StreamableFile,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Response } from 'express';
 import { ReportsService } from '../services/reports.service';
+
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const JsPDF = require('jspdf').jsPDF;
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -25,8 +27,9 @@ export class ReportsController {
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': 'attachment; filename="reporte-general.pdf"',
+      'Content-Length': String(pdfBuffer.length),
     });
-    res.send(pdfBuffer);
+    res.end(pdfBuffer);
   }
 
   @Get('user/:userId/pdf')
@@ -39,8 +42,9 @@ export class ReportsController {
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="reporte-usuario-${userId}.pdf"`,
+      'Content-Length': String(pdfBuffer.length),
     });
-    res.send(pdfBuffer);
+    res.end(pdfBuffer);
   }
 
   @Get('technician/:technicianId/pdf')
@@ -53,8 +57,9 @@ export class ReportsController {
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="reporte-tecnico-${technicianId}.pdf"`,
+      'Content-Length': String(pdfBuffer.length),
     });
-    res.send(pdfBuffer);
+    res.end(pdfBuffer);
   }
 
   private formatDate(date: string | Date): string {
@@ -210,7 +215,8 @@ export class ReportsController {
 
     this.drawFooter(doc, today, totalIncidents);
 
-    return Buffer.from(doc.output('arraybuffer'));
+    const arrayBuffer = doc.output('arraybuffer');
+    return Buffer.from(arrayBuffer);
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

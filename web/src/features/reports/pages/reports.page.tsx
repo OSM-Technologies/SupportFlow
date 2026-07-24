@@ -9,36 +9,29 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FileDown, FileText, User, Wrench } from 'lucide-react';
-
-const API_URL = 'http://localhost:3000';
+import api from '@/lib/axios';
 
 export function ReportsPage() {
   const [userId, setUserId] = useState('');
   const [technicianId, setTechnicianId] = useState('');
+  const [downloading, setDownloading] = useState<string | null>(null);
 
-  const downloadReport = (url: string) => {
-    const token = localStorage.getItem('accessToken');
-    const link = document.createElement('a');
-    link.href = `${API_URL}${url}`;
-    link.target = '_blank';
-
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', `${API_URL}${url}`);
-    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-    xhr.responseType = 'blob';
-    xhr.onload = () => {
-      const blob = xhr.response;
+  const downloadReport = async (url: string, filename: string) => {
+    setDownloading(url);
+    try {
+      const response = await api.get(url, { responseType: 'blob' });
+      const blob = new Blob([response.data], { type: 'application/pdf' });
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-              const filename = url.split('/').pop() ?? 'reporte';
-              a.download = filename.replace('.pdf', '') + '.pdf';
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(blobUrl);
-    };
-    xhr.send();
+    } finally {
+      setDownloading(null);
+    }
   };
 
   return (
@@ -62,10 +55,11 @@ export function ReportsPage() {
           <CardContent>
             <Button
               className="w-full gap-2"
-              onClick={() => downloadReport('/reports/general/pdf')}
+              disabled={downloading !== null}
+              onClick={() => downloadReport('/reports/general/pdf', 'reporte-general.pdf')}
             >
               <FileDown className="size-4" />
-              Descargar PDF
+              {downloading === '/reports/general/pdf' ? 'Descargando...' : 'Descargar PDF'}
             </Button>
           </CardContent>
         </Card>
@@ -91,11 +85,11 @@ export function ReportsPage() {
             </Select>
             <Button
               className="w-full gap-2"
-              disabled={!userId || userId === 'search'}
-              onClick={() => downloadReport(`/reports/user/${userId}/pdf`)}
+              disabled={!userId || userId === 'search' || downloading !== null}
+              onClick={() => downloadReport(`/reports/user/${userId}/pdf`, `reporte-usuario-${userId}.pdf`)}
             >
               <FileDown className="size-4" />
-              Descargar PDF
+              {downloading === `/reports/user/${userId}/pdf` ? 'Descargando...' : 'Descargar PDF'}
             </Button>
           </CardContent>
         </Card>
@@ -121,11 +115,11 @@ export function ReportsPage() {
             </Select>
             <Button
               className="w-full gap-2"
-              disabled={!technicianId || technicianId === 'search'}
-              onClick={() => downloadReport(`/reports/technician/${technicianId}/pdf`)}
+              disabled={!technicianId || technicianId === 'search' || downloading !== null}
+              onClick={() => downloadReport(`/reports/technician/${technicianId}/pdf`, `reporte-tecnico-${technicianId}.pdf`)}
             >
               <FileDown className="size-4" />
-              Descargar PDF
+              {downloading === `/reports/technician/${technicianId}/pdf` ? 'Descargando...' : 'Descargar PDF'}
             </Button>
           </CardContent>
         </Card>
