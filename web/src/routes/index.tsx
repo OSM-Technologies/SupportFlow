@@ -19,13 +19,12 @@ const loginRoute = createRoute({
 
 const authenticatedLayout = createRoute({
   getParentRoute: () => rootRoute,
-  id: 'authenticated',
-  beforeLoad: ({ location }) => {
+  id: 'app',
+  beforeLoad: () => {
     const accessToken = localStorage.getItem('accessToken');
     if (!accessToken) {
       throw redirect({
         to: '/login',
-        search: { redirect: location.href },
       });
     }
   },
