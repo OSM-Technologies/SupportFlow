@@ -6,12 +6,36 @@ services:
       - mongo-data-prod:/data/db
     environment:
       MONGO_INITDB_DATABASE: supportflow
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  mongo-init:
+    image: mongo:8
+    container_name: supportflow-mongo-init-prod
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    entrypoint: >
+      bash -c "
+        mongosh --host mongodb --eval '
+          try { rs.status() } catch(e) {
+            rs.initiate({_id:\"rs0\", members:[{_id:0, host:\"mongodb:27017\"}]})
+          }
+        ' &&
+        echo 'MongoDB replica set initialized'
+      "
+    restart: "no"
 
   api:
     build:
       context: ./api
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.prod
     container_name: supportflow-api-prod
     ports:
       - "3000:3000"
@@ -23,7 +47,8 @@ services:
       JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-7d}
       PORT: 3000
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_healthy
     restart: unless-stopped
 
   web:

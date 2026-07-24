@@ -18,7 +18,7 @@ import {
   IncidentSortInput,
   CreateCommentInput,
 } from '../dto/incident.input';
-import { PaginatedResponse } from '../types/paginated.type';
+import { PaginatedResponse } from '../../../infrastructure/graphql/types/paginated.type';
 import { GqlAuthGuard } from '../../../infrastructure/graphql/guards/gql-auth.guard';
 import { RolesGuard } from '../../../infrastructure/graphql/guards/roles.guard';
 import { Roles } from '../../../infrastructure/graphql/decorators/roles.decorator';
@@ -29,9 +29,8 @@ import { UserEntity } from '../../users/entities/user.entity';
 import { IncidentStatus, IncidentPriority } from '../enums/incident.enums';
 import { UserDTO } from '../../users/types/user-dto.type';
 import { CommentDTO } from '../types/comment-dto.type';
-import { Paginated } from '../types/paginated.type';
 
-const PaginatedIncidentResponse = PaginatedResponse(IncidentEntity);
+const PaginatedIncidentResponse = PaginatedResponse(IncidentEntity, 'Incident');
 
 interface CurrentUserType {
   id: string;

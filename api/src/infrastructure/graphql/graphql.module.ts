@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { GraphQLModule as NestGraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { join } from 'path';
-import { GraphQLJSON } from 'graphql-type-json';
 import { DateScalar } from './scalars/date.scalar';
 import { formatGqlError } from './filters/gql-error.filter';
 
@@ -19,7 +18,6 @@ import { formatGqlError } from './filters/gql-error.filter';
         res,
       }),
       formatError: formatGqlError,
-      resolvers: { JSON: GraphQLJSON },
       csrfPrevention: false,
     }),
   ],

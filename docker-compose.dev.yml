@@ -8,6 +8,30 @@ services:
       - mongo-data-dev:/data/db
     environment:
       MONGO_INITDB_DATABASE: supportflow
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  mongo-init:
+    image: mongo:8
+    container_name: supportflow-mongo-init-dev
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    entrypoint: >
+      bash -c "
+        mongosh --host mongodb --eval '
+          try { rs.status() } catch(e) {
+            rs.initiate({_id:\"rs0\", members:[{_id:0, host:\"mongodb:27017\"}]})
+          }
+        ' &&
+        echo 'MongoDB replica set initialized'
+      "
+    restart: "no"
 
   api:
     build:
@@ -17,8 +41,6 @@ services:
       - "3000:3000"
     volumes:
       - ./api/src:/app/src
-      - ./api/prisma:/app/prisma
-      - ./api/prisma.config.ts:/app/prisma.config.ts
     environment:
       DATABASE_URL: mongodb://mongodb:27017/supportflow
       JWT_ACCESS_SECRET: super-secret-access-key-change-in-production
@@ -27,13 +49,8 @@ services:
       JWT_REFRESH_EXPIRATION: 7d
       PORT: 3000
     depends_on:
-      - mongodb
-    command: >
-      sh -c "
-        npm ci &&
-        npx prisma generate &&
-        npm run start:dev
-      "
+      mongodb:
+        condition: service_healthy
 
   web:
     build:

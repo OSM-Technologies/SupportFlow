@@ -4,13 +4,13 @@ import { UsersService } from '../services/users.service';
 import { UserEntity } from '../entities/user.entity';
 import { CreateUserInput, UpdateUserInput } from '../dto/user.input';
 import { UserRole } from '../enums/user-role.enum';
-import { PaginatedResponse } from '../types/paginated.type';
+import { PaginatedResponse } from '../../../infrastructure/graphql/types/paginated.type';
 import { GqlAuthGuard } from '../../../infrastructure/graphql/guards/gql-auth.guard';
 import { RolesGuard } from '../../../infrastructure/graphql/guards/roles.guard';
 import { Roles } from '../../../infrastructure/graphql/decorators/roles.decorator';
 import { CurrentUser } from '../../../infrastructure/graphql/decorators/current-user.decorator';
 
-const PaginatedUserResponse = PaginatedResponse(UserEntity);
+const PaginatedUserResponse = PaginatedResponse(UserEntity, 'User');
 
 @Resolver(() => UserEntity)
 @UseGuards(GqlAuthGuard)

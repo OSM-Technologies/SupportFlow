@@ -9,9 +9,9 @@ export interface Paginated<T> {
   totalPages: number;
 }
 
-export function PaginatedResponse<T>(classRef: Type<T>): Type<Paginated<T>> {
-  @ObjectType({ isAbstract: true })
-  abstract class PaginatedType implements Paginated<T> {
+export function PaginatedResponse<T>(classRef: Type<T>, suffix: string): Type<Paginated<T>> {
+  @ObjectType(`Paginated${suffix}Response`, { isAbstract: true })
+  abstract class PaginatedTypeImpl implements Paginated<T> {
     @Field(() => [classRef])
     items: T[];
 
@@ -28,5 +28,5 @@ export function PaginatedResponse<T>(classRef: Type<T>): Type<Paginated<T>> {
     totalPages: number;
   }
 
-  return PaginatedType as Type<Paginated<T>>;
+  return PaginatedTypeImpl as Type<Paginated<T>>;
 }
