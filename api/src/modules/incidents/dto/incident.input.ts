@@ -126,10 +126,12 @@ export class IncidentFilterInput {
 export class IncidentSortInput {
   @Field({ defaultValue: 'createdAt' })
   @IsString()
+  @IsOptional()
   field: string;
 
   @Field({ defaultValue: 'desc' })
   @IsString()
+  @IsOptional()
   direction: string;
 }
 

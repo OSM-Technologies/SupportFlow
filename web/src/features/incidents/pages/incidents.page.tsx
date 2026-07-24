@@ -11,7 +11,7 @@ import {
   type PaginationState,
   type ColumnFiltersState,
 } from '@tanstack/react-table';
-import { useIncidents, useCreateIncident } from '@/features/incidents/api/incidents.api';
+import { useIncidentsQuery, useCreateIncidentMutation } from '@/features/incidents/api/incidents.api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -72,8 +72,10 @@ export function IncidentsPage() {
     [sorting],
   );
 
-  const { data, isLoading } = useIncidents(pagination.pageIndex + 1, pagination.pageSize, filter, sort);
-  const createIncident = useCreateIncident();
+  const { data: queryData, loading: isLoading } = useIncidentsQuery(pagination.pageIndex + 1, pagination.pageSize, filter, sort);
+  const [createIncidentMutate, { loading: isCreating }] = useCreateIncidentMutation();
+
+  const data = (queryData as Record<string, unknown>)?.incidents as { items: Incident[]; total: number; totalPages: number } | undefined;
 
   const columns = useMemo(
     () => [
@@ -156,7 +158,7 @@ export function IncidentsPage() {
 
   const handleCreate = async () => {
     try {
-      await createIncident.mutateAsync(newIncident);
+      await createIncidentMutate({ variables: { input: newIncident } });
       setPagination({ pageIndex: 0, pageSize: 10 });
       setDialogOpen(false);
       setNewIncident({ title: '', description: '', category: '', priority: 'MEDIUM' });
@@ -232,8 +234,8 @@ export function IncidentsPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <Button className="w-full" onClick={handleCreate} disabled={createIncident.isPending}>
-                {createIncident.isPending ? 'Creando...' : 'Crear Incidencia'}
+              <Button className="w-full" onClick={handleCreate} disabled={isCreating}>
+                {isCreating ? 'Creando...' : 'Crear Incidencia'}
               </Button>
             </div>
           </DialogContent>
