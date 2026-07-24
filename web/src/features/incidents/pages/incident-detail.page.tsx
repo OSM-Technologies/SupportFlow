@@ -17,34 +17,7 @@ import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ArrowLeft, Send } from 'lucide-react';
 import { format } from 'date-fns';
-
-const statusLabels: Record<string, string> = {
-  PENDING: 'Pendiente',
-  IN_PROGRESS: 'En Progreso',
-  RESOLVED: 'Resuelta',
-  CLOSED: 'Cerrada',
-};
-
-const statusColors: Record<string, string> = {
-  PENDING: 'bg-gray-100 text-gray-800',
-  IN_PROGRESS: 'bg-blue-100 text-blue-800',
-  RESOLVED: 'bg-green-100 text-green-800',
-  CLOSED: 'bg-purple-100 text-purple-800',
-};
-
-const priorityColors: Record<string, string> = {
-  LOW: 'bg-blue-100 text-blue-800',
-  MEDIUM: 'bg-yellow-100 text-yellow-800',
-  HIGH: 'bg-orange-100 text-orange-800',
-  CRITICAL: 'bg-red-100 text-red-800',
-};
-
-const priorityLabels: Record<string, string> = {
-  LOW: 'Baja',
-  MEDIUM: 'Media',
-  HIGH: 'Alta',
-  CRITICAL: 'Critica',
-};
+import { STATUS_LABELS, PRIORITY_LABELS, STATUS_COLORS, PRIORITY_COLORS } from '@/features/shared/constants';
 
 export function IncidentDetailPage() {
   const { incidentId } = useParams({ from: '/app/incidents/$incidentId' });
@@ -88,11 +61,11 @@ export function IncidentDetailPage() {
         <div className="flex-1">
           <h1 className="text-2xl font-bold">{incident.title}</h1>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Badge variant="secondary" className={statusColors[incident.status]}>
-              {statusLabels[incident.status]}
+            <Badge variant="secondary" className={STATUS_COLORS[incident.status]}>
+              {STATUS_LABELS[incident.status]}
             </Badge>
-            <Badge variant="secondary" className={priorityColors[incident.priority]}>
-              {priorityLabels[incident.priority]}
+            <Badge variant="secondary" className={PRIORITY_COLORS[incident.priority]}>
+              {PRIORITY_LABELS[incident.priority]}
             </Badge>
             <Badge variant="outline">{incident.category}</Badge>
           </div>

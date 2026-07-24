@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
+import { ROLE_LABELS } from '@/features/shared/constants';
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -55,12 +56,6 @@ export function AppLayout({ children }: AppLayoutProps) {
     .join('')
     .toUpperCase()
     .slice(0, 2) ?? 'U';
-
-  const roleLabels: Record<string, string> = {
-    ADMIN: 'Administrador',
-    TECHNICIAN: 'Tecnico',
-    USER: 'Usuario',
-  };
 
   return (
     <div className="flex h-screen bg-background">
@@ -127,7 +122,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               <div className="hidden text-left sm:block">
                 <p className="text-sm font-medium">{user?.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {user ? roleLabels[user.role] : ''}
+                  {user ? ROLE_LABELS[user.role] : ''}
                 </p>
               </div>
             </DropdownMenuTrigger>

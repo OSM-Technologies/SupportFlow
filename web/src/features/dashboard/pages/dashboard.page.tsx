@@ -25,31 +25,7 @@ import {
   Line,
   Legend,
 } from 'recharts';
-
-const CHART_COLORS = {
-  PENDING: '#9ca3af',
-  IN_PROGRESS: '#3b82f6',
-  RESOLVED: '#22c55e',
-  CLOSED: '#a855f7',
-  LOW: '#60a5fa',
-  MEDIUM: '#facc15',
-  HIGH: '#f97316',
-  CRITICAL: '#ef4444',
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  PENDING: 'Pendiente',
-  IN_PROGRESS: 'En Progreso',
-  RESOLVED: 'Resuelta',
-  CLOSED: 'Cerrada',
-};
-
-const PRIORITY_LABELS: Record<string, string> = {
-  LOW: 'Baja',
-  MEDIUM: 'Media',
-  HIGH: 'Alta',
-  CRITICAL: 'Critica',
-};
+import { CHART_COLORS, STATUS_LABELS, PRIORITY_LABELS } from '@/features/shared/constants';
 
 function formatMonth(month: string): string {
   const [y, m] = month.split('-');

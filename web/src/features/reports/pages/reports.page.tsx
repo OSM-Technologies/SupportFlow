@@ -8,13 +8,22 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { FileDown, FileText, User, Wrench } from 'lucide-react';
+import { useAuth } from '@/stores/auth';
+import { useTechniciansList, useUsersList } from '@/features/reports/api/reports.api';
 import api from '@/lib/axios';
 
 export function ReportsPage() {
+  const { user } = useAuth();
   const [userId, setUserId] = useState('');
   const [technicianId, setTechnicianId] = useState('');
   const [downloading, setDownloading] = useState<string | null>(null);
+
+  const isAdmin = user?.role === 'ADMIN';
+
+  const { data: technicians, isLoading: techniciansLoading } = useTechniciansList();
+  const { data: users, isLoading: usersLoading } = useUsersList(isAdmin);
 
   const downloadReport = async (url: string, filename: string) => {
     setDownloading(url);
@@ -64,35 +73,45 @@ export function ReportsPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-primary/10">
-              <User className="size-5 text-primary" />
-            </div>
-            <CardTitle>Reporte por Usuario</CardTitle>
-            <CardDescription>
-              Incidencias creadas por un usuario especifico.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Select value={userId} onValueChange={(v) => setUserId(v ?? '')}>
-              <SelectTrigger>
-                <SelectValue placeholder="Seleccionar usuario..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="search">Buscar usuario...</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button
-              className="w-full gap-2"
-              disabled={!userId || userId === 'search' || downloading !== null}
-              onClick={() => downloadReport(`/reports/user/${userId}/pdf`, `reporte-usuario-${userId}.pdf`)}
-            >
-              <FileDown className="size-4" />
-              {downloading === `/reports/user/${userId}/pdf` ? 'Descargando...' : 'Descargar PDF'}
-            </Button>
-          </CardContent>
-        </Card>
+        {isAdmin && (
+          <Card>
+            <CardHeader>
+              <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-primary/10">
+                <User className="size-5 text-primary" />
+              </div>
+              <CardTitle>Reporte por Usuario</CardTitle>
+              <CardDescription>
+                Incidencias creadas por un usuario especifico.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {usersLoading ? (
+                <Skeleton className="h-10 w-full" />
+              ) : (
+                <Select value={userId} onValueChange={(v) => setUserId(v ?? '')}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleccionar usuario..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {users?.map((u) => (
+                      <SelectItem key={u.id} value={u.id}>
+                        {u.name} ({u.email})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              <Button
+                className="w-full gap-2"
+                disabled={!userId || downloading !== null}
+                onClick={() => downloadReport(`/reports/user/${userId}/pdf`, `reporte-usuario-${userId}.pdf`)}
+              >
+                <FileDown className="size-4" />
+                {downloading === `/reports/user/${userId}/pdf` ? 'Descargando...' : 'Descargar PDF'}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>
@@ -105,17 +124,25 @@ export function ReportsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Select value={technicianId} onValueChange={(v) => setTechnicianId(v ?? '')}>
-              <SelectTrigger>
-                <SelectValue placeholder="Seleccionar tecnico..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="search">Buscar tecnico...</SelectItem>
-              </SelectContent>
-            </Select>
+            {techniciansLoading ? (
+              <Skeleton className="h-10 w-full" />
+            ) : (
+              <Select value={technicianId} onValueChange={(v) => setTechnicianId(v ?? '')}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleccionar tecnico..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {technicians?.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name} ({t.email})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <Button
               className="w-full gap-2"
-              disabled={!technicianId || technicianId === 'search' || downloading !== null}
+              disabled={!technicianId || downloading !== null}
               onClick={() => downloadReport(`/reports/technician/${technicianId}/pdf`, `reporte-tecnico-${technicianId}.pdf`)}
             >
               <FileDown className="size-4" />

@@ -38,18 +38,7 @@ import { Switch } from '@/components/ui/switch';
 import { Plus, Search, Pencil, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import type { User } from '@/features/shared/types';
-
-const roleLabels: Record<string, string> = {
-  ADMIN: 'Administrador',
-  TECHNICIAN: 'Tecnico',
-  USER: 'Usuario',
-};
-
-const roleColors: Record<string, string> = {
-  ADMIN: 'bg-purple-100 text-purple-800',
-  TECHNICIAN: 'bg-blue-100 text-blue-800',
-  USER: 'bg-green-100 text-green-800',
-};
+import { ROLE_LABELS, ROLE_COLORS } from '@/features/shared/constants';
 
 const columnHelper = createColumnHelper<User>();
 
@@ -77,8 +66,8 @@ export function UsersPage() {
     columnHelper.accessor('role', {
       header: 'Rol',
       cell: (info) => (
-        <Badge variant="secondary" className={roleColors[info.getValue()]}>
-          {roleLabels[info.getValue()] ?? info.getValue()}
+        <Badge variant="secondary" className={ROLE_COLORS[info.getValue()]}>
+          {ROLE_LABELS[info.getValue()] ?? info.getValue()}
         </Badge>
       ),
     }),

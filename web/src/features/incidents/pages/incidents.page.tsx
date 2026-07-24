@@ -43,34 +43,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Plus, Search, ArrowUpDown, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import type { Incident } from '@/features/shared/types';
-
-const statusLabels: Record<string, string> = {
-  PENDING: 'Pendiente',
-  IN_PROGRESS: 'En Progreso',
-  RESOLVED: 'Resuelta',
-  CLOSED: 'Cerrada',
-};
-
-const priorityLabels: Record<string, string> = {
-  LOW: 'Baja',
-  MEDIUM: 'Media',
-  HIGH: 'Alta',
-  CRITICAL: 'Critica',
-};
-
-const statusColors: Record<string, string> = {
-  PENDING: 'bg-gray-100 text-gray-800',
-  IN_PROGRESS: 'bg-blue-100 text-blue-800',
-  RESOLVED: 'bg-green-100 text-green-800',
-  CLOSED: 'bg-purple-100 text-purple-800',
-};
-
-const priorityColors: Record<string, string> = {
-  LOW: 'bg-blue-100 text-blue-800',
-  MEDIUM: 'bg-yellow-100 text-yellow-800',
-  HIGH: 'bg-orange-100 text-orange-800',
-  CRITICAL: 'bg-red-100 text-red-800',
-};
+import { STATUS_LABELS, PRIORITY_LABELS, STATUS_COLORS, PRIORITY_COLORS } from '@/features/shared/constants';
 
 const columnHelper = createColumnHelper<Incident>();
 
@@ -113,16 +86,16 @@ export function IncidentsPage() {
       columnHelper.accessor('status', {
         header: 'Estado',
         cell: (info) => (
-          <Badge variant="secondary" className={statusColors[info.getValue()]}>
-            {statusLabels[info.getValue()] ?? info.getValue()}
+          <Badge variant="secondary" className={STATUS_COLORS[info.getValue()]}>
+            {STATUS_LABELS[info.getValue()] ?? info.getValue()}
           </Badge>
         ),
       }),
       columnHelper.accessor('priority', {
         header: 'Prioridad',
         cell: (info) => (
-          <Badge variant="secondary" className={priorityColors[info.getValue()]}>
-            {priorityLabels[info.getValue()] ?? info.getValue()}
+          <Badge variant="secondary" className={PRIORITY_COLORS[info.getValue()]}>
+            {PRIORITY_LABELS[info.getValue()] ?? info.getValue()}
           </Badge>
         ),
       }),

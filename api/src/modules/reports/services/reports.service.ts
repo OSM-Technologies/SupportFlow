@@ -8,6 +8,7 @@ export class ReportsService {
   async getGeneralReport() {
     const [incidents, byStatus, byPriority, byTechnician] = await Promise.all([
       this.prisma.incident.findMany({
+        where: { deletedAt: null },
         include: {
           createdBy: { select: { id: true, name: true, email: true } },
           assignedTo: { select: { id: true, name: true, email: true } },
@@ -16,14 +17,17 @@ export class ReportsService {
       }),
       this.prisma.incident.groupBy({
         by: ['status'],
+        where: { deletedAt: null },
         _count: { status: true },
       }),
       this.prisma.incident.groupBy({
         by: ['priority'],
+        where: { deletedAt: null },
         _count: { priority: true },
       }),
       this.prisma.incident.groupBy({
         by: ['assignedToId'],
+        where: { deletedAt: null },
         _count: { assignedToId: true },
       }),
     ]);
@@ -54,7 +58,7 @@ export class ReportsService {
     const [user, incidents] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: userId } }),
       this.prisma.incident.findMany({
-        where: { createdById: userId },
+        where: { createdById: userId, deletedAt: null },
         orderBy: { createdAt: 'desc' },
       }),
     ]);
@@ -83,7 +87,7 @@ export class ReportsService {
     const [technician, incidents] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: technicianId } }),
       this.prisma.incident.findMany({
-        where: { assignedToId: technicianId },
+        where: { assignedToId: technicianId, deletedAt: null },
         include: {
           createdBy: { select: { id: true, name: true, email: true } },
         },

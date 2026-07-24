@@ -4,6 +4,7 @@ import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { join } from 'path';
 import { DateScalar } from './scalars/date.scalar';
 import { formatGqlError } from './filters/gql-error.filter';
+import { depthLimitValidator } from './validators/depth-limit.validator';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { formatGqlError } from './filters/gql-error.filter';
       }),
       formatError: formatGqlError,
       csrfPrevention: false,
+      validationRules: [depthLimitValidator],
     }),
   ],
   providers: [DateScalar],

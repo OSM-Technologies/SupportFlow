@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
+import { ValidationPipe, Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
@@ -23,7 +23,8 @@ async function bootstrap() {
 
   const port = process.env.PORT ?? 3000;
   await app.listen(port);
-  console.log(`Application running on http://localhost:${port}`);
-  console.log(`GraphQL playground: http://localhost:${port}/graphql`);
+  const logger = new Logger('Bootstrap');
+  logger.log(`Application running on http://localhost:${port}`);
+  logger.log(`GraphQL playground: http://localhost:${port}/graphql`);
 }
 bootstrap();

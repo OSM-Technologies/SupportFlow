@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import {
@@ -12,6 +13,7 @@ import {
   CreateCommentInput,
 } from '../dto/incident.input';
 import { IncidentStatus } from '../enums/incident.enums';
+import { UserRole } from '../../users/enums/user-role.enum';
 
 @Injectable()
 export class IncidentsService {
@@ -24,7 +26,7 @@ export class IncidentsService {
     sort?: IncidentSortInput,
   ) {
     const skip = (page - 1) * limit;
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { deletedAt: null };
 
     if (filter?.status) {
       where.status = filter.status;
@@ -80,8 +82,8 @@ export class IncidentsService {
   }
 
   async findById(id: string) {
-    const incident = await this.prisma.incident.findUnique({
-      where: { id },
+    const incident = await this.prisma.incident.findFirst({
+      where: { id, deletedAt: null },
     });
 
     if (!incident) {
@@ -93,7 +95,7 @@ export class IncidentsService {
 
   async findByIds(ids: string[]) {
     return this.prisma.incident.findMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, deletedAt: null },
     });
   }
 
@@ -124,6 +126,10 @@ export class IncidentsService {
 
     if (userRole === 'USER' && incident.status !== IncidentStatus.PENDING) {
       throw new ForbiddenException('You can only update pending incidents');
+    }
+
+    if (userRole === 'USER' && input.assignedToId !== undefined) {
+      throw new ForbiddenException('You cannot change assignment');
     }
 
     const data: Record<string, unknown> = {};
@@ -169,6 +175,18 @@ export class IncidentsService {
       throw new NotFoundException('Incident not found');
     }
 
+    const technician = await this.prisma.user.findUnique({
+      where: { id: technicianId },
+    });
+
+    if (!technician || !technician.isActive) {
+      throw new BadRequestException('Technician not found or inactive');
+    }
+
+    if (technician.role !== UserRole.TECHNICIAN && technician.role !== UserRole.ADMIN) {
+      throw new BadRequestException('User is not a technician or admin');
+    }
+
     return this.prisma.incident.update({
       where: { id },
       data: {
@@ -187,8 +205,10 @@ export class IncidentsService {
       throw new NotFoundException('Incident not found');
     }
 
-    await this.prisma.incident.delete({ where: { id } });
-    return incident;
+    return this.prisma.incident.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
   }
 
   async addComment(input: CreateCommentInput, userId: string) {
@@ -234,17 +254,20 @@ export class IncidentsService {
 
   async getStats() {
     const [total, byStatus, byPriority, byCategory] = await Promise.all([
-      this.prisma.incident.count(),
+      this.prisma.incident.count({ where: { deletedAt: null } }),
       this.prisma.incident.groupBy({
         by: ['status'],
+        where: { deletedAt: null },
         _count: { status: true },
       }),
       this.prisma.incident.groupBy({
         by: ['priority'],
+        where: { deletedAt: null },
         _count: { priority: true },
       }),
       this.prisma.incident.groupBy({
         by: ['category'],
+        where: { deletedAt: null },
         _count: { category: true },
       }),
     ]);
@@ -260,6 +283,7 @@ export class IncidentsService {
   async getStatsByTechnician() {
     const result = await this.prisma.incident.groupBy({
       by: ['assignedToId'],
+      where: { deletedAt: null },
       _count: { assignedToId: true },
     });
 
@@ -273,6 +297,7 @@ export class IncidentsService {
 
   async getStatsByMonth() {
     const incidents = await this.prisma.incident.findMany({
+      where: { deletedAt: null },
       select: { createdAt: true },
     });
 

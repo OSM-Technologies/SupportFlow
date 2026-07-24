@@ -4,7 +4,8 @@ import {
   Param,
   Res,
   UseGuards,
-  StreamableFile,
+  ForbiddenException,
+  Request,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Response } from 'express';
@@ -20,8 +21,18 @@ const autoTable = require('jspdf-autotable').default;
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
+  private requireRole(req: { user?: { role?: string } }, ...roles: string[]) {
+    if (!req.user || !roles.includes(req.user.role ?? '')) {
+      throw new ForbiddenException('Insufficient permissions');
+    }
+  }
+
   @Get('general/pdf')
-  async getGeneralPdf(@Res({ passthrough: false }) res: Response) {
+  async getGeneralPdf(
+    @Request() req: { user: { role: string } },
+    @Res({ passthrough: false }) res: Response,
+  ) {
+    this.requireRole(req, 'ADMIN', 'TECHNICIAN');
     const data = await this.reportsService.getGeneralReport();
     const pdfBuffer = await this.generatePdf('Reporte General', data);
     res.set({
@@ -34,9 +45,11 @@ export class ReportsController {
 
   @Get('user/:userId/pdf')
   async getUserPdf(
+    @Request() req: { user: { role: string } },
     @Param('userId') userId: string,
     @Res({ passthrough: false }) res: Response,
   ) {
+    this.requireRole(req, 'ADMIN');
     const data = await this.reportsService.getReportByUser(userId);
     const pdfBuffer = await this.generatePdf('Reporte por Usuario', data);
     res.set({
@@ -49,9 +62,11 @@ export class ReportsController {
 
   @Get('technician/:technicianId/pdf')
   async getTechnicianPdf(
+    @Request() req: { user: { role: string } },
     @Param('technicianId') technicianId: string,
     @Res({ passthrough: false }) res: Response,
   ) {
+    this.requireRole(req, 'ADMIN', 'TECHNICIAN');
     const data = await this.reportsService.getReportByTechnician(technicianId);
     const pdfBuffer = await this.generatePdf('Reporte por Tecnico', data);
     res.set({

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { CreateUserInput, UpdateUserInput } from '../dto/user.input';
@@ -113,6 +113,21 @@ export class UsersService {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException('User not found');
+    }
+
+    const [incidentCount, commentCount] = await Promise.all([
+      this.prisma.incident.count({
+        where: {
+          OR: [{ createdById: id }, { assignedToId: id }],
+        },
+      }),
+      this.prisma.comment.count({ where: { authorId: id } }),
+    ]);
+
+    if (incidentCount > 0 || commentCount > 0) {
+      throw new BadRequestException(
+        `Cannot delete user: they have ${incidentCount} related incident(s) and ${commentCount} comment(s). Reassign or remove related records first.`,
+      );
     }
 
     await this.prisma.user.delete({ where: { id } });
