@@ -14,6 +14,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { LogOut, Menu, X, Sun, Moon, AlertCircle, Bell } from 'lucide-react';
 import { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { gqlRequest } from '@/lib/graphql';
 import { ROLE_LABELS } from '@/features/shared/constants';
 import { useTheme } from '@/lib/theme';
 import { navigationConfig, categoryLabels } from '@/config/navigation';
@@ -56,6 +58,13 @@ export function AppLayout({ children }: AppLayoutProps) {
     .join('')
     .toUpperCase()
     .slice(0, 2) ?? 'U';
+
+  const { data: unreadCount } = useQuery({
+    queryKey: ['unreadNotifications'],
+    queryFn: () => gqlRequest<{ unreadNotificationCount: number }>(`query { unreadNotificationCount }`).then(d => d.unreadNotificationCount),
+    refetchInterval: 30000,
+    enabled: !!user,
+  });
 
   return (
     <div className="flex h-screen bg-background">
@@ -125,7 +134,9 @@ export function AppLayout({ children }: AppLayoutProps) {
 
           <Button variant="ghost" size="icon" className="size-8 relative">
             <Bell className="size-4" />
-            <span className="absolute top-1 right-1 size-2 rounded-full bg-red-500" />
+            {unreadCount ? (
+              <span className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">{unreadCount > 9 ? '9+' : unreadCount}</span>
+            ) : null}
           </Button>
 
           <Button
