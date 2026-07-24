@@ -12,31 +12,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  LayoutDashboard,
-  AlertCircle,
-  Users,
-  FileText,
-  LogOut,
-  Menu,
-  X,
-  Sun,
-  Moon,
-} from 'lucide-react';
-import { useState } from 'react';
+import { LogOut, Menu, X, Sun, Moon, AlertCircle } from 'lucide-react';
+import { useState, useMemo } from 'react';
 import { ROLE_LABELS } from '@/features/shared/constants';
 import { useTheme } from '@/lib/theme';
+import { navigationConfig, categoryLabels } from '@/config/navigation';
+import type { NavItem } from '@/config/navigation';
 
 interface AppLayoutProps {
   children: ReactNode;
 }
-
-const navigation = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard, roles: ['ADMIN', 'TECHNICIAN'] },
-  { name: 'Incidencias', href: '/incidents', icon: AlertCircle, roles: ['ADMIN', 'TECHNICIAN', 'USER'] },
-  { name: 'Usuarios', href: '/users', icon: Users, roles: ['ADMIN'] },
-  { name: 'Reportes', href: '/reports', icon: FileText, roles: ['ADMIN', 'TECHNICIAN'] },
-];
 
 export function AppLayout({ children }: AppLayoutProps) {
   const { user, logout } = useAuth();
@@ -45,9 +30,20 @@ export function AppLayout({ children }: AppLayoutProps) {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const filteredNav = navigation.filter(
-    (item) => user && item.roles.includes(user.role),
-  );
+  const categorizedNav = useMemo(() => {
+    const filtered = navigationConfig.filter(() => true);
+    const grouped = new Map<string, NavItem[]>();
+    for (const item of filtered) {
+      const list = grouped.get(item.category) ?? [];
+      list.push(item);
+      grouped.set(item.category, list);
+    }
+    return Array.from(grouped.entries()).map(([category, items]) => ({
+      category,
+      label: categoryLabels[category] ?? category,
+      items,
+    }));
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -73,26 +69,35 @@ export function AppLayout({ children }: AppLayoutProps) {
           <span className="text-lg font-semibold">SupportFlow</span>
         </div>
 
-        <nav className="flex flex-col gap-1 p-4">
-          {filteredNav.map((item) => {
-            const isActive = location.pathname === item.href;
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.name}
-                to={item.href}
-                className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-                }`}
-                onClick={() => setSidebarOpen(false)}
-              >
-                <Icon className="size-4" />
-                {item.name}
-              </Link>
-            );
-          })}
+        <nav className="flex flex-col gap-4 p-4">
+          {categorizedNav.map(({ category, label, items }) => (
+            <div key={category}>
+              <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                {label}
+              </p>
+              <div className="flex flex-col gap-0.5">
+                {items.map((item) => {
+                  const isActive = location.pathname === item.path;
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                        isActive
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                      }`}
+                      onClick={() => setSidebarOpen(false)}
+                    >
+                      <Icon className="size-4" />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
       </aside>
 
