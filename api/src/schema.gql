@@ -28,8 +28,11 @@ input CreateCommentInput {
 
 input CreateIncidentInput {
   category: String!
+  categoryId: String
   description: String!
   priority: IncidentPriority! = MEDIUM
+  priorityId: String
+  subcategoryId: String
   title: String!
 }
 
@@ -59,6 +62,8 @@ type Incident {
   assignedTo: User
   assignedToId: String
   category: String!
+  categoryId: String
+  closedAt: Date
   comments: [Comment!]!
   createdAt: Date!
   createdBy: User!
@@ -66,9 +71,22 @@ type Incident {
   description: String!
   id: ID!
   priority: IncidentPriority!
+  priorityId: String
+  resolvedAt: Date
   status: IncidentStatus!
+  statusId: String
+  subcategoryId: String
   title: String!
   updatedAt: Date!
+}
+
+type IncidentEvent {
+  actorId: String!
+  createdAt: Date!
+  id: ID!
+  incidentId: String!
+  metadata: JSON
+  type: String!
 }
 
 input IncidentFilterInput {
@@ -100,6 +118,11 @@ enum IncidentStatus {
   PENDING
   RESOLVED
 }
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
+"""
+scalar JSON
 
 type MonthCount {
   count: Int!
@@ -143,6 +166,7 @@ type PriorityCount {
 type Query {
   dashboardMetrics: DashboardMetrics!
   incident(id: String!): Incident!
+  incidentEvents(incidentId: String!): [IncidentEvent!]!
   incidents(filter: IncidentFilterInput, limit: Int! = 10, page: Int! = 1, sort: IncidentSortInput): PaginatedIncidentResponse!
   me: User!
   myIncidents(limit: Int! = 10, page: Int! = 1, status: String): [Incident!]!
@@ -169,8 +193,12 @@ type TechnicianCount {
 input UpdateIncidentInput {
   assignedToId: String
   category: String
+  categoryId: String
   description: String
   priority: IncidentPriority
+  priorityId: String
+  statusId: String
+  subcategoryId: String
   title: String
 }
 

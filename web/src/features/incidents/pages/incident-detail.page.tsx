@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useParams, useNavigate } from '@tanstack/react-router';
 import { useIncident, useUpdateIncidentStatus, useAddComment } from '@/features/incidents/api/incidents.api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,8 +14,10 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { ArrowLeft, Send } from 'lucide-react';
+import { ArrowLeft, Send, Paperclip } from 'lucide-react';
 import { format } from 'date-fns';
+import { toast } from 'sonner';
+import api from '@/lib/axios';
 import { STATUS_LABELS, PRIORITY_LABELS, STATUS_COLORS, PRIORITY_COLORS } from '@/features/shared/constants';
 
 export function IncidentDetailPage() {
@@ -25,6 +27,8 @@ export function IncidentDetailPage() {
   const updateStatus = useUpdateIncidentStatus();
   const addComment = useAddComment();
   const [comment, setComment] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (isLoading) {
     return (
@@ -49,6 +53,24 @@ export function IncidentDetailPage() {
     if (!comment.trim()) return;
     await addComment.mutateAsync({ content: comment, incidentId });
     setComment('');
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      await api.post(`/incidents/${incidentId}/attachments`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      toast.success('Archivo subido correctamente');
+    } catch {
+      toast.error('Error al subir el archivo');
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -123,6 +145,32 @@ export function IncidentDetailPage() {
                   <Send className="size-4" />
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Archivos adjuntos</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                onChange={handleFileUpload}
+              />
+              <Button
+                variant="outline"
+                className="w-full gap-2"
+                disabled={uploading}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Paperclip className="size-4" />
+                {uploading ? 'Subiendo...' : 'Adjuntar archivo'}
+              </Button>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Imágenes, PDFs, logs, documentos (max 10MB)
+              </p>
             </CardContent>
           </Card>
         </div>

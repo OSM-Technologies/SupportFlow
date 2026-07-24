@@ -42,6 +42,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Plus, Search, ArrowUpDown, Eye } from 'lucide-react';
 import { format } from 'date-fns';
+import { toast } from 'sonner';
 import type { Incident } from '@/features/shared/types';
 import { STATUS_LABELS, PRIORITY_LABELS, STATUS_COLORS, PRIORITY_COLORS } from '@/features/shared/constants';
 
@@ -154,10 +155,15 @@ export function IncidentsPage() {
   });
 
   const handleCreate = async () => {
-    await createIncident.mutateAsync(newIncident);
-    setPagination({ pageIndex: 0, pageSize: 10 });
-    setDialogOpen(false);
-    setNewIncident({ title: '', description: '', category: '', priority: 'MEDIUM' });
+    try {
+      await createIncident.mutateAsync(newIncident);
+      setPagination({ pageIndex: 0, pageSize: 10 });
+      setDialogOpen(false);
+      setNewIncident({ title: '', description: '', category: '', priority: 'MEDIUM' });
+      toast.success('Incidencia creada correctamente');
+    } catch {
+      toast.error('Error al crear la incidencia');
+    }
   };
 
   return (
