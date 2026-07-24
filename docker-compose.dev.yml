@@ -43,11 +43,10 @@ services:
     volumes:
       - garage-meta-dev:/var/lib/garage/meta
       - garage-data-dev:/var/lib/garage/data
-    environment:
-      GARAGE_ADMIN_TOKEN: garage-admin-token-dev
+      - ./docker/garage/garage.toml:/etc/garage.toml:ro
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "garage", "status", "--admin-token", "garage-admin-token-dev"]
+      test: ["CMD", "/garage", "-h", "127.0.0.1:3901", "status"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -60,18 +59,18 @@ services:
       garage:
         condition: service_healthy
     entrypoint: >
-      bash -c "
-        garage layout assign -z dc1 -c 1 -t garage 1 2>/dev/null || true &&
-        garage layout apply --version 1 2>/dev/null || true &&
+      sh -c "
+        /garage -h garage:3901 layout assign -z dc1 -c 1 garage 2>/dev/null || true &&
+        /garage -h garage:3901 layout apply --version 1 2>/dev/null || true &&
         sleep 2 &&
-        garage bucket create supportflow-attachments 2>/dev/null || true &&
-        garage bucket allow --read --write --owner supportflow-attachments 2>/dev/null || true &&
-        garage key create s3-access-key-dev s3-secret-key-dev 2>/dev/null || true &&
-        garage bucket allow --key s3-access-key-dev --read --write supportflow-attachments 2>/dev/null || true &&
+        /garage -h garage:3901 bucket create supportflow-attachments 2>/dev/null || true &&
+        /garage -h garage:3901 key create s3-access-key-dev s3-secret-key-dev 2>/dev/null || true &&
+        /garage -h garage:3901 bucket allow --key s3-access-key-dev --read --write supportflow-attachments 2>/dev/null || true &&
         echo 'Garage bucket and keys initialized'
       "
     environment:
       GARAGE_ADMIN_TOKEN: garage-admin-token-dev
+      GARAGE_RPC_SECRET: garage-rpc-secret-dev
     restart: "no"
 
   api:
