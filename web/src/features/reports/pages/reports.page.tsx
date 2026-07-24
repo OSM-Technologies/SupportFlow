@@ -25,6 +25,9 @@ export function ReportsPage() {
   const { data: technicians, isLoading: techniciansLoading } = useTechniciansList();
   const { data: users, isLoading: usersLoading } = useUsersList(isAdmin);
 
+  const selectedUser = users?.find((u) => u.id === userId);
+  const selectedTechnician = technicians?.find((t) => t.id === technicianId);
+
   const downloadReport = async (url: string, filename: string) => {
     setDownloading(url);
     try {
@@ -90,7 +93,11 @@ export function ReportsPage() {
               ) : (
                 <Select value={userId} onValueChange={(v) => setUserId(v ?? '')}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar usuario..." />
+                    {userId && selectedUser ? (
+                      <span>{selectedUser.name} ({selectedUser.email})</span>
+                    ) : (
+                      <SelectValue placeholder="Seleccionar usuario..." />
+                    )}
                   </SelectTrigger>
                   <SelectContent>
                     {users?.map((u) => (
@@ -127,10 +134,14 @@ export function ReportsPage() {
             {techniciansLoading ? (
               <Skeleton className="h-10 w-full" />
             ) : (
-              <Select value={technicianId} onValueChange={(v) => setTechnicianId(v ?? '')}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar tecnico..." />
-                </SelectTrigger>
+                <Select value={technicianId} onValueChange={(v) => setTechnicianId(v ?? '')}>
+                  <SelectTrigger>
+                    {technicianId && selectedTechnician ? (
+                      <span>{selectedTechnician.name} ({selectedTechnician.email})</span>
+                    ) : (
+                      <SelectValue placeholder="Seleccionar tecnico..." />
+                    )}
+                  </SelectTrigger>
                 <SelectContent>
                   {technicians?.map((t) => (
                     <SelectItem key={t.id} value={t.id}>

@@ -206,13 +206,17 @@ export function IncidentsPage() {
                   onValueChange={(v) => setNewIncident({ ...newIncident, priority: v ?? 'MEDIUM' })}
                 >
                   <SelectTrigger>
-                    <SelectValue />
+                    {newIncident.priority ? (
+                      <span>{PRIORITY_LABELS[newIncident.priority] ?? newIncident.priority}</span>
+                    ) : (
+                      <SelectValue placeholder="Seleccionar..." />
+                    )}
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="LOW">Baja</SelectItem>
-                    <SelectItem value="MEDIUM">Media</SelectItem>
-                    <SelectItem value="HIGH">Alta</SelectItem>
-                    <SelectItem value="CRITICAL">Critica</SelectItem>
+                    <SelectItem value="LOW">{PRIORITY_LABELS.LOW}</SelectItem>
+                    <SelectItem value="MEDIUM">{PRIORITY_LABELS.MEDIUM}</SelectItem>
+                    <SelectItem value="HIGH">{PRIORITY_LABELS.HIGH}</SelectItem>
+                    <SelectItem value="CRITICAL">{PRIORITY_LABELS.CRITICAL}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -236,26 +240,34 @@ export function IncidentsPage() {
         </div>
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
           <SelectTrigger className="w-40">
-            <SelectValue placeholder="Estado" />
+            {statusFilter !== 'all' ? (
+              <span>{STATUS_LABELS[statusFilter] ?? statusFilter}</span>
+            ) : (
+              <SelectValue placeholder="Estado" />
+            )}
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos</SelectItem>
-            <SelectItem value="PENDING">Pendiente</SelectItem>
-            <SelectItem value="IN_PROGRESS">En Progreso</SelectItem>
-            <SelectItem value="RESOLVED">Resuelta</SelectItem>
-            <SelectItem value="CLOSED">Cerrada</SelectItem>
+            <SelectItem value="PENDING">{STATUS_LABELS.PENDING}</SelectItem>
+            <SelectItem value="IN_PROGRESS">{STATUS_LABELS.IN_PROGRESS}</SelectItem>
+            <SelectItem value="RESOLVED">{STATUS_LABELS.RESOLVED}</SelectItem>
+            <SelectItem value="CLOSED">{STATUS_LABELS.CLOSED}</SelectItem>
           </SelectContent>
         </Select>
         <Select value={priorityFilter} onValueChange={(v) => setPriorityFilter(v ?? 'all')}>
           <SelectTrigger className="w-40">
-            <SelectValue placeholder="Prioridad" />
+            {priorityFilter !== 'all' ? (
+              <span>{PRIORITY_LABELS[priorityFilter] ?? priorityFilter}</span>
+            ) : (
+              <SelectValue placeholder="Prioridad" />
+            )}
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todas</SelectItem>
-            <SelectItem value="LOW">Baja</SelectItem>
-            <SelectItem value="MEDIUM">Media</SelectItem>
-            <SelectItem value="HIGH">Alta</SelectItem>
-            <SelectItem value="CRITICAL">Critica</SelectItem>
+            <SelectItem value="LOW">{PRIORITY_LABELS.LOW}</SelectItem>
+            <SelectItem value="MEDIUM">{PRIORITY_LABELS.MEDIUM}</SelectItem>
+            <SelectItem value="HIGH">{PRIORITY_LABELS.HIGH}</SelectItem>
+            <SelectItem value="CRITICAL">{PRIORITY_LABELS.CRITICAL}</SelectItem>
           </SelectContent>
         </Select>
       </div>

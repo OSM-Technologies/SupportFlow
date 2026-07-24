@@ -6,7 +6,7 @@ import {
   flexRender,
   type PaginationState,
 } from '@tanstack/react-table';
-import { useUsers, useCreateUser, useUpdateUser, useRemoveUser } from '@/features/users/api/users.api';
+import { useUsers, useCreateUser, useUpdateUser } from '@/features/users/api/users.api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -35,7 +35,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { Plus, Search, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Search, Pencil } from 'lucide-react';
 import { format } from 'date-fns';
 import type { User } from '@/features/shared/types';
 import { ROLE_LABELS, ROLE_COLORS } from '@/features/shared/constants';
@@ -58,7 +58,6 @@ export function UsersPage() {
   );
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
-  const removeUser = useRemoveUser();
 
   const columns = [
     columnHelper.accessor('name', { header: 'Nombre', cell: (info) => info.getValue() }),
@@ -106,17 +105,6 @@ export function UsersPage() {
             }}
           >
             <Pencil className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              if (confirm('Eliminar este usuario?')) {
-                removeUser.mutate(info.row.original.id);
-              }
-            }}
-          >
-            <Trash2 className="size-4 text-red-500" />
           </Button>
         </div>
       ),
@@ -188,12 +176,12 @@ export function UsersPage() {
                 <Label htmlFor="role">Rol</Label>
                 <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v ?? 'USER' })}>
                   <SelectTrigger>
-                    <SelectValue />
+                    <span>{ROLE_LABELS[form.role] ?? form.role}</span>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="USER">Usuario</SelectItem>
-                    <SelectItem value="TECHNICIAN">Tecnico</SelectItem>
-                    <SelectItem value="ADMIN">Administrador</SelectItem>
+                    <SelectItem value="ADMIN">{ROLE_LABELS.ADMIN}</SelectItem>
+                    <SelectItem value="TECHNICIAN">{ROLE_LABELS.TECHNICIAN}</SelectItem>
+                    <SelectItem value="USER">{ROLE_LABELS.USER}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -217,13 +205,17 @@ export function UsersPage() {
         </div>
         <Select value={roleFilter} onValueChange={(v) => setRoleFilter(v ?? 'all')}>
           <SelectTrigger className="w-40">
-            <SelectValue placeholder="Rol" />
+            {roleFilter !== 'all' ? (
+              <span>{ROLE_LABELS[roleFilter] ?? roleFilter}</span>
+            ) : (
+              <SelectValue placeholder="Rol" />
+            )}
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos</SelectItem>
-            <SelectItem value="ADMIN">Administrador</SelectItem>
-            <SelectItem value="TECHNICIAN">Tecnico</SelectItem>
-            <SelectItem value="USER">Usuario</SelectItem>
+            <SelectItem value="ADMIN">{ROLE_LABELS.ADMIN}</SelectItem>
+            <SelectItem value="TECHNICIAN">{ROLE_LABELS.TECHNICIAN}</SelectItem>
+            <SelectItem value="USER">{ROLE_LABELS.USER}</SelectItem>
           </SelectContent>
         </Select>
       </div>

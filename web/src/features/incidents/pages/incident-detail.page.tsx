@@ -10,7 +10,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
@@ -139,13 +138,13 @@ export function IncidentDetailPage() {
                 onValueChange={(v) => v && updateStatus.mutate({ id: incidentId, status: v })}
               >
                 <SelectTrigger>
-                  <SelectValue />
+                  <span>{STATUS_LABELS[incident.status] ?? incident.status}</span>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="PENDING">Pendiente</SelectItem>
-                  <SelectItem value="IN_PROGRESS">En Progreso</SelectItem>
-                  <SelectItem value="RESOLVED">Resuelta</SelectItem>
-                  <SelectItem value="CLOSED">Cerrada</SelectItem>
+                  <SelectItem value="PENDING">{STATUS_LABELS.PENDING}</SelectItem>
+                  <SelectItem value="IN_PROGRESS">{STATUS_LABELS.IN_PROGRESS}</SelectItem>
+                  <SelectItem value="RESOLVED">{STATUS_LABELS.RESOLVED}</SelectItem>
+                  <SelectItem value="CLOSED">{STATUS_LABELS.CLOSED}</SelectItem>
                 </SelectContent>
               </Select>
             </CardContent>
