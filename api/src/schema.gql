@@ -2,6 +2,36 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type CatalogCategory {
+  description: String
+  id: ID!
+  isActive: Boolean!
+  name: String!
+  order: Float!
+}
+
+type CatalogPriority {
+  description: String
+  id: ID!
+  name: String!
+  order: Float!
+  responseTimeTarget: Float
+}
+
+type CatalogStatus {
+  description: String
+  id: ID!
+  name: String!
+  order: Float!
+}
+
+type CatalogTag {
+  color: String
+  id: ID!
+  isActive: Boolean!
+  name: String!
+}
+
 type CategoryCount {
   category: String!
   count: Int!
@@ -132,13 +162,26 @@ type Mutation {
   addComment(input: CreateCommentInput!): Comment!
   assignIncident(id: String!, technicianId: String!): Incident!
   changePassword(id: String!, input: ChangePasswordInput!): User!
+  createCategory(input: MutationInput!): CatalogCategory!
   createIncident(input: CreateIncidentInput!): Incident!
+  createTag(input: MutationInput!): CatalogTag!
   createUser(input: CreateUserInput!): User!
   removeIncident(id: String!): Incident!
   removeUser(id: String!): User!
+  updateCategory(id: String!, input: MutationInput!): CatalogCategory!
   updateIncident(id: String!, input: UpdateIncidentInput!): Incident!
   updateIncidentStatus(id: String!, status: IncidentStatus!): Incident!
+  updateTag(id: String!, input: MutationInput!): CatalogTag!
   updateUser(id: String!, input: UpdateUserInput!): User!
+}
+
+input MutationInput {
+  categoryId: String
+  color: String
+  description: String
+  isActive: Boolean
+  name: String
+  order: Float
 }
 
 type PaginatedIncidentResponse {
@@ -163,6 +206,11 @@ type PriorityCount {
 }
 
 type Query {
+  catalogCategories: [CatalogCategory!]!
+  catalogPriorities: [CatalogPriority!]!
+  catalogStatuses: [CatalogStatus!]!
+  catalogSubcategories(categoryId: String): [CatalogCategory!]!
+  catalogTags: [CatalogTag!]!
   dashboardMetrics: DashboardMetrics!
   incident(id: String!): Incident!
   incidentEvents(incidentId: String!): [IncidentEvent!]!

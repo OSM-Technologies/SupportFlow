@@ -84,6 +84,7 @@ export class AuthService {
       name: user.name,
       role: user.role,
       isActive: user.isActive,
+      mustChangePassword: user.mustChangePassword,
       createdAt: user.createdAt,
     };
   }

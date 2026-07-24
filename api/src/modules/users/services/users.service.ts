@@ -124,7 +124,7 @@ export class UsersService {
 
     const updated = await this.prisma.user.update({
       where: { id },
-      data: { password: hashedPassword },
+      data: { password: hashedPassword, mustChangePassword: false },
     });
 
     return this.mapUser(updated);

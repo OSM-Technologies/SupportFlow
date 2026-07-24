@@ -5,6 +5,7 @@ import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend,
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
 } from 'recharts';
+import { AlertCircle } from 'lucide-react';
 import { CHART_COLORS, STATUS_LABELS, PRIORITY_LABELS } from '@/features/shared/constants';
 
 const GLASS_CARD = 'rounded-2xl border border-white/20 bg-white/70 backdrop-blur-lg shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.01] dark:bg-gray-900/60 dark:border-gray-700/30';
@@ -38,6 +39,20 @@ export function DashboardPage() {
   }
 
   if (!metrics) return null;
+
+  if (metrics.totalIncidents === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20">
+        <div className="flex size-20 items-center justify-center rounded-full bg-muted">
+          <AlertCircle className="size-10 text-muted-foreground" />
+        </div>
+        <h2 className="mt-6 text-xl font-semibold">No hay incidencias</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Crea tu primera incidencia para ver estadisticas aqui.
+        </p>
+      </div>
+    );
+  }
 
   const pendingCount = metrics.byStatus.find((s) => s.status === 'PENDING')?.count ?? 0;
   const inProgressCount = metrics.byStatus.find((s) => s.status === 'IN_PROGRESS')?.count ?? 0;
