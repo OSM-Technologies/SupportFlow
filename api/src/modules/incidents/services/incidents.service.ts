@@ -100,15 +100,21 @@ export class IncidentsService {
   }
 
   async create(input: CreateIncidentInput, userId: string) {
-    return this.prisma.incident.create({
+    const incident = await this.prisma.incident.create({
       data: {
         title: input.title,
         description: input.description,
         category: input.category,
         priority: input.priority,
         createdById: userId,
+        categoryId: input.categoryId ?? null,
+        subcategoryId: input.subcategoryId ?? null,
+        priorityId: input.priorityId ?? null,
       },
     });
+
+    await this.recordEvent(incident.id, 'CREATED', userId, {});
+    return incident;
   }
 
   async update(id: string, input: UpdateIncidentInput, userId: string, userRole: string) {
@@ -138,11 +144,24 @@ export class IncidentsService {
     if (input.category !== undefined) data.category = input.category;
     if (input.priority !== undefined) data.priority = input.priority;
     if (input.assignedToId !== undefined) data.assignedToId = input.assignedToId;
+    if (input.categoryId !== undefined) data.categoryId = input.categoryId;
+    if (input.subcategoryId !== undefined) data.subcategoryId = input.subcategoryId;
+    if (input.priorityId !== undefined) data.priorityId = input.priorityId;
+    if (input.statusId !== undefined) data.statusId = input.statusId;
 
-    return this.prisma.incident.update({
+    const updated = await this.prisma.incident.update({
       where: { id },
       data,
     });
+
+    if (input.statusId !== undefined && input.statusId !== incident.statusId) {
+      await this.recordEvent(id, 'STATUS_CHANGED', userId, {
+        from: incident.status,
+        to: updated.status,
+      });
+    }
+
+    return updated;
   }
 
   async updateStatus(id: string, status: IncidentStatus, userId: string) {
@@ -160,10 +179,25 @@ export class IncidentsService {
       data.assignedToId = userId;
     }
 
-    return this.prisma.incident.update({
+    if (status === IncidentStatus.RESOLVED && !incident.resolvedAt) {
+      data.resolvedAt = new Date();
+    }
+
+    if (status === IncidentStatus.CLOSED && !incident.closedAt) {
+      data.closedAt = new Date();
+    }
+
+    const updated = await this.prisma.incident.update({
       where: { id },
       data,
     });
+
+    await this.recordEvent(id, 'STATUS_CHANGED', userId, {
+      from: incident.status,
+      to: status,
+    });
+
+    return updated;
   }
 
   async assign(id: string, technicianId: string) {
@@ -311,5 +345,29 @@ export class IncidentsService {
       month,
       count,
     }));
+  }
+
+  async getEvents(incidentId: string) {
+    return this.prisma.incidentEvent.findMany({
+      where: { incidentId },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  private async recordEvent(
+    incidentId: string,
+    type: string,
+    actorId: string,
+    metadata: Record<string, unknown>,
+  ) {
+    const typeEnum = type as import('@prisma/client').IncidentEventType;
+    await this.prisma.incidentEvent.create({
+      data: {
+        incidentId,
+        type: typeEnum,
+        actorId,
+        metadata: JSON.parse(JSON.stringify(metadata)),
+      },
+    });
   }
 }

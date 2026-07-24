@@ -11,6 +11,7 @@ import { UseGuards } from '@nestjs/common';
 import { IncidentsService } from '../services/incidents.service';
 import { IncidentEntity } from '../entities/incident.entity';
 import { CommentEntity } from '../entities/comment.entity';
+import { IncidentEventEntity } from '../entities/incident-event.entity';
 import {
   CreateIncidentInput,
   UpdateIncidentInput,
@@ -146,5 +147,10 @@ export class IncidentsResolver {
   @ResolveField('comments', () => [CommentEntity])
   getComments(@Parent() incident: IncidentEntity): Promise<CommentDTO[]> {
     return this.commentsLoader.batch.load(incident.id);
+  }
+
+  @Query(() => [IncidentEventEntity], { name: 'incidentEvents' })
+  getIncidentEvents(@Args('incidentId', { type: () => String }) incidentId: string) {
+    return this.incidentsService.getEvents(incidentId);
   }
 }
