@@ -54,6 +54,8 @@ describe('IncidentsResolver (integration)', () => {
     status: {
       findFirst: jest.fn().mockResolvedValue({ id: 'status-new', name: 'Nuevo' }),
     },
+    category: { findUnique: jest.fn().mockResolvedValue({ id: 'cat-1', name: 'Hardware' }) },
+    priority: { findUnique: jest.fn().mockResolvedValue({ id: 'prio-1', name: 'Media' }) },
     user: {
       findUnique: jest.fn().mockResolvedValue({
         id: 'user-1',

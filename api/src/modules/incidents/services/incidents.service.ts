@@ -56,6 +56,11 @@ export class IncidentsService {
   }
 
   async create(input: CreateIncidentInput, userId: string) {
+    const category = await this.prisma.category.findUnique({ where: { id: input.categoryId } });
+    if (!category) throw new BadRequestException('Category not found');
+    const priority = await this.prisma.priority.findUnique({ where: { id: input.priorityId } });
+    if (!priority) throw new BadRequestException('Priority not found');
+
     const defStatus = await this.prisma.status.findFirst({ where: { name: 'Nuevo' } });
     const incident = await this.prisma.incident.create({
       data: {

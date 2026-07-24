@@ -74,6 +74,8 @@ describe('IncidentsService', () => {
             status: {
               findFirst: jest.fn().mockResolvedValue({ id: 'status-new', name: 'Nuevo' }),
             },
+            category: { findUnique: jest.fn().mockResolvedValue({ id: 'cat-1', name: 'Hardware' }) },
+            priority: { findUnique: jest.fn().mockResolvedValue({ id: 'prio-1', name: 'Media' }) },
             incidentEvent: {
               create: jest.fn(),
             },
