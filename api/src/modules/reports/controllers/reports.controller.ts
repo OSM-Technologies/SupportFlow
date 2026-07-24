@@ -2,14 +2,16 @@ import {
   Controller,
   Get,
   Param,
-  Query,
   Res,
   UseGuards,
-  StreamableFile,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Response } from 'express';
 import { ReportsService } from '../services/reports.service';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const JsPDF = require('jspdf').jsPDF;
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const autoTable = require('jspdf-autotable').default;
 
 @Controller('reports')
 @UseGuards(AuthGuard('jwt'))
@@ -19,8 +21,7 @@ export class ReportsController {
   @Get('general/pdf')
   async getGeneralPdf(@Res({ passthrough: false }) res: Response) {
     const data = await this.reportsService.getGeneralReport();
-    const pdfBuffer = await this.generateGeneralPdf(data);
-
+    const pdfBuffer = await this.generatePdf('Reporte General', data);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': 'attachment; filename="reporte-general.pdf"',
@@ -34,8 +35,7 @@ export class ReportsController {
     @Res({ passthrough: false }) res: Response,
   ) {
     const data = await this.reportsService.getReportByUser(userId);
-    const pdfBuffer = await this.generateUserPdf(data);
-
+    const pdfBuffer = await this.generatePdf('Reporte por Usuario', data);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="reporte-usuario-${userId}.pdf"`,
@@ -49,8 +49,7 @@ export class ReportsController {
     @Res({ passthrough: false }) res: Response,
   ) {
     const data = await this.reportsService.getReportByTechnician(technicianId);
-    const pdfBuffer = await this.generateTechnicianPdf(data);
-
+    const pdfBuffer = await this.generatePdf('Reporte por Tecnico', data);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="reporte-tecnico-${technicianId}.pdf"`,
@@ -58,130 +57,235 @@ export class ReportsController {
     res.send(pdfBuffer);
   }
 
-  private async generateGeneralPdf(data: Record<string, unknown>): Promise<Buffer> {
-    const { jsPDF } = await import('jspdf');
-    const doc = new jsPDF();
+  private formatDate(date: string | Date): string {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    return d.toLocaleDateString('es-MX', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
 
-    doc.setFontSize(18);
-    doc.text('SupportFlow - Reporte General', 14, 20);
+  private statusLabel(status: string): string {
+    const labels: Record<string, string> = {
+      PENDING: 'Pendiente',
+      IN_PROGRESS: 'En Progreso',
+      RESOLVED: 'Resuelta',
+      CLOSED: 'Cerrada',
+    };
+    return labels[status] ?? status;
+  }
 
-    doc.setFontSize(12);
-    doc.text(`Fecha: ${new Date((data.generatedAt as string)).toLocaleDateString()}`, 14, 30);
-    doc.text(`Total de incidencias: ${data.totalIncidents}`, 14, 38);
+  private priorityLabel(priority: string): string {
+    const labels: Record<string, string> = {
+      LOW: 'Baja',
+      MEDIUM: 'Media',
+      HIGH: 'Alta',
+      CRITICAL: 'Critica',
+    };
+    return labels[priority] ?? priority;
+  }
 
-    let y = 48;
-    doc.setFontSize(14);
-    doc.text('Por Estado:', 14, y);
-    y += 8;
-    const byStatus = data.byStatus as Array<{ status: string; count: number }>;
-    for (const s of byStatus) {
+  private statusColor(status: string): [number, number, number] {
+    const colors: Record<string, [number, number, number]> = {
+      PENDING: [156, 163, 175],
+      IN_PROGRESS: [59, 130, 246],
+      RESOLVED: [34, 197, 94],
+      CLOSED: [168, 85, 247],
+    };
+    return colors[status] ?? [107, 114, 128];
+  }
+
+  private statusBgColor(status: string): [number, number, number] {
+    const colors: Record<string, [number, number, number]> = {
+      PENDING: [243, 244, 246],
+      IN_PROGRESS: [219, 234, 254],
+      RESOLVED: [220, 252, 231],
+      CLOSED: [243, 232, 255],
+    };
+    return colors[status] ?? [243, 244, 246];
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private async generatePdf(title: string, data: any): Promise<Buffer> {
+    const doc: any = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const primaryColor: [number, number, number] = [37, 99, 235];
+    const today = new Date().toLocaleDateString('es-MX', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+    const totalIncidents: number = data.totalIncidents ?? 0;
+
+    this.drawHeader(doc, title, today);
+    this.drawSummaryBox(doc, data);
+
+    const incidents: Array<Record<string, unknown>> = data.incidents ?? [];
+    const tableRows = incidents.map((inc) => [
+      String(inc.title ?? '').length > 55
+        ? String(inc.title).slice(0, 52) + '...'
+        : String(inc.title ?? ''),
+      this.statusLabel(String(inc.status ?? '')),
+      this.priorityLabel(String(inc.priority ?? '')),
+      String(inc.category ?? 'N/A'),
+      String(inc.createdBy ?? 'N/A'),
+      String(inc.assignedTo ?? 'Sin asignar'),
+      this.formatDate(String(inc.createdAt ?? '')),
+    ]);
+
+    let startY = 52;
+
+    if (data.user) {
       doc.setFontSize(11);
-      doc.text(`  ${s.status}: ${s.count}`, 14, y);
-      y += 6;
-    }
-
-    y += 6;
-    doc.setFontSize(14);
-    doc.text('Incidencias:', 14, y);
-    y += 8;
-
-    const incidents = data.incidents as Array<Record<string, unknown>>;
-    for (const inc of incidents.slice(0, 50)) {
-      if (y > 270) {
-        doc.addPage();
-        y = 20;
-      }
-      doc.setFontSize(10);
+      doc.setTextColor(60, 60, 60);
       doc.text(
-        `${inc.title} [${inc.status}] - ${inc.createdBy} - ${new Date(inc.createdAt as string).toLocaleDateString()}`,
+        `Usuario: ${data.user.name} (${data.user.email}) — ${data.user.role}`,
         14,
-        y,
+        startY,
       );
-      y += 6;
+      startY += 6;
     }
+    if (data.technician) {
+      doc.setFontSize(11);
+      doc.setTextColor(60, 60, 60);
+      doc.text(
+        `Tecnico: ${data.technician.name} (${data.technician.email})`,
+        14,
+        startY,
+      );
+      startY += 6;
+    }
+    if (data.byStatus) {
+      doc.setFontSize(9);
+      let sx = 14;
+      for (const s of data.byStatus) {
+        const bg = this.statusBgColor(String(s.status));
+        const fg = this.statusColor(String(s.status));
+        doc.setFillColor(...bg);
+        doc.setDrawColor(...fg);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(sx, startY - 5, 38, 10, 2, 2, 'FD');
+        doc.setTextColor(...fg);
+        doc.text(`${s.count} ${this.statusLabel(String(s.status))}`, sx + 2, startY + 1.5);
+        sx += 42;
+      }
+      startY += 10;
+    }
+
+    autoTable(doc, {
+      head: [['Titulo', 'Estado', 'Prioridad', 'Categoria', 'Creador', 'Asignado', 'Fecha']],
+      body: tableRows,
+      startY,
+      theme: 'grid',
+      headStyles: {
+        fillColor: primaryColor,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8,
+        halign: 'left',
+        cellPadding: 2,
+      },
+      bodyStyles: {
+        fontSize: 7.5,
+        cellPadding: 2,
+        lineColor: [226, 232, 240],
+        lineWidth: 0.1,
+      },
+      columnStyles: {
+        0: { cellWidth: 58 },
+        1: { cellWidth: 22 },
+        2: { cellWidth: 18 },
+        3: { cellWidth: 24 },
+        4: { cellWidth: 30 },
+        5: { cellWidth: 30 },
+        6: { cellWidth: 30 },
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252],
+      },
+      margin: { left: 10, right: 10 },
+    });
+
+    this.drawFooter(doc, today, totalIncidents);
 
     return Buffer.from(doc.output('arraybuffer'));
   }
 
-  private async generateUserPdf(data: Record<string, unknown>): Promise<Buffer> {
-    const { jsPDF } = await import('jspdf');
-    const doc = new jsPDF();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private drawHeader(doc: any, title: string, date: string): void {
+    doc.setFillColor(37, 99, 235);
+    doc.rect(0, 0, 297, 24, 'F');
 
     doc.setFontSize(18);
-    doc.text('SupportFlow - Reporte por Usuario', 14, 20);
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`SupportFlow — ${title}`, 14, 14);
 
-    const user = data.user as Record<string, unknown>;
-    doc.setFontSize(12);
-    doc.text(`Usuario: ${user.name} (${user.email})`, 14, 30);
-    doc.text(`Rol: ${user.role}`, 14, 38);
-    doc.text(`Total de incidencias: ${data.totalIncidents}`, 14, 46);
-
-    let y = 56;
-    doc.setFontSize(14);
-    doc.text('Incidencias:', 14, y);
-    y += 8;
-
-    const incidents = data.incidents as Array<Record<string, unknown>>;
-    for (const inc of incidents.slice(0, 50)) {
-      if (y > 270) {
-        doc.addPage();
-        y = 20;
-      }
-      doc.setFontSize(10);
-      doc.text(
-        `${inc.title} [${inc.status}] [${inc.priority}] - ${new Date(inc.createdAt as string).toLocaleDateString()}`,
-        14,
-        y,
-      );
-      y += 6;
-    }
-
-    return Buffer.from(doc.output('arraybuffer'));
+    doc.setFontSize(8);
+    doc.setTextColor(190, 210, 255);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Generado: ${date}`, 14, 21);
   }
 
-  private async generateTechnicianPdf(data: Record<string, unknown>): Promise<Buffer> {
-    const { jsPDF } = await import('jspdf');
-    const doc = new jsPDF();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private drawSummaryBox(doc: any, data: any): void {
+    const totalIncidents: number = data.totalIncidents ?? 0;
 
-    doc.setFontSize(18);
-    doc.text('SupportFlow - Reporte por Tecnico', 14, 20);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 30, 30);
+    doc.text('Resumen', 14, 34);
 
-    const tech = data.technician as Record<string, unknown>;
-    doc.setFontSize(12);
-    doc.text(`Tecnico: ${tech.name} (${tech.email})`, 14, 30);
-    doc.text(`Total de incidencias: ${data.totalIncidents}`, 14, 38);
-
-    let y = 48;
     doc.setFontSize(14);
-    doc.text('Por Estado:', 14, y);
-    y += 8;
-    const byStatus = data.byStatus as Array<{ status: string; count: number }>;
-    for (const s of byStatus) {
-      doc.setFontSize(11);
-      doc.text(`  ${s.status}: ${s.count}`, 14, y);
-      y += 6;
-    }
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(37, 99, 235);
+    doc.text(String(totalIncidents), 14, 42);
 
-    y += 6;
-    doc.setFontSize(14);
-    doc.text('Incidencias:', 14, y);
-    y += 8;
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(120, 120, 120);
+    doc.text('Incidencias totales', 14, 47);
 
-    const incidents = data.incidents as Array<Record<string, unknown>>;
-    for (const inc of incidents.slice(0, 50)) {
-      if (y > 270) {
-        doc.addPage();
-        y = 20;
+    if (data.byStatus && data.byStatus.length > 0) {
+      let x = 55;
+      for (const s of data.byStatus) {
+        const bg = this.statusBgColor(String(s.status));
+        const fg = this.statusColor(String(s.status));
+        doc.setFillColor(...bg);
+        doc.setDrawColor(...fg);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(x, 34, 42, 14, 2, 2, 'FD');
+
+        doc.setFontSize(11);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(...fg);
+        doc.text(String(s.count), x + 3, 42);
+
+        doc.setFontSize(6);
+        doc.setFont('helvetica', 'normal');
+        doc.text(this.statusLabel(String(s.status)), x + 3, 46.5);
+
+        x += 46;
       }
-      doc.setFontSize(10);
-      doc.text(
-        `${inc.title} [${inc.status}] - ${inc.createdBy} - ${new Date(inc.createdAt as string).toLocaleDateString()}`,
-        14,
-        y,
-      );
-      y += 6;
     }
+  }
 
-    return Buffer.from(doc.output('arraybuffer'));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private drawFooter(doc: any, date: string, total: number): void {
+    const pageCount: number = doc.getNumberOfPages();
+
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setFontSize(7);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(150, 150, 150);
+      doc.text(
+        `SupportFlow — ${total} incidencias — ${date} — Pagina ${i} de ${pageCount}`,
+        10,
+        205,
+      );
+    }
   }
 }

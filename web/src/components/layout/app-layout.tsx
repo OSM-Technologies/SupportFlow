@@ -119,17 +119,15 @@ export function AppLayout({ children }: AppLayoutProps) {
           <div className="flex-1" />
 
           <DropdownMenu>
-            <DropdownMenuTrigger>
-              <div className="flex cursor-pointer items-center gap-2 rounded-md p-1 hover:bg-accent">
-                <Avatar className="size-8">
-                  <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-                </Avatar>
-                <div className="hidden text-left text-sm sm:block">
-                  <p className="font-medium">{user?.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {user ? roleLabels[user.role] : ''}
-                  </p>
-                </div>
+            <DropdownMenuTrigger className="flex cursor-pointer items-center gap-2 rounded-md p-1 hover:bg-accent focus-visible:outline-none">
+              <Avatar className="size-8">
+                <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+              </Avatar>
+              <div className="hidden text-left sm:block">
+                <p className="text-sm font-medium">{user?.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {user ? roleLabels[user.role] : ''}
+                </p>
               </div>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
