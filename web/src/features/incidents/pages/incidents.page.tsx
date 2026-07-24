@@ -3,6 +3,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { useReactTable, getCoreRowModel, getFilteredRowModel, getSortedRowModel, createColumnHelper, flexRender, type SortingState, type PaginationState, type ColumnFiltersState } from '@tanstack/react-table';
 import { useIncidentsQuery, useCreateIncidentMutation } from '@/features/incidents/api/incidents.api';
 import { useCategories, usePriorities } from '@/features/catalogs/api/catalogs.api';
+import { useQuery } from '@apollo/client/react';
+import { gql } from '@apollo/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +19,6 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
 import type { Incident } from '@/features/shared/types';
-import { STATUS_LABELS, PRIORITY_LABELS, STATUS_COLORS, PRIORITY_COLORS } from '@/features/shared/constants';
 
 const columnHelper = createColumnHelper<Incident>();
 
@@ -30,32 +31,38 @@ export function IncidentsPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [newIncident, setNewIncident] = useState({ title: '', description: '', category: '', categoryId: '', subcategoryId: '', priorityId: '', priority: 'MEDIUM' });
+  const [newIncident, setNewIncident] = useState({ title: '', description: '', categoryId: '', subcategoryId: '', priorityId: '' });
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const filter = useMemo(() => { const f: Record<string, unknown> = {}; if (search) f.search = search; if (statusFilter !== 'all') f.statusId = statusFilter; if (priorityFilter !== 'all') f.priority = priorityFilter; return f; }, [search, statusFilter, priorityFilter]);
+  const filter = useMemo(() => { const f: Record<string, unknown> = {}; if (search) f.search = search; if (statusFilter !== 'all') f.statusId = statusFilter; if (priorityFilter !== 'all') f.priorityId = priorityFilter; return f; }, [search, statusFilter, priorityFilter]);
   const sort = useMemo(() => sorting.length > 0 ? { field: sorting[0].id, direction: sorting[0].desc ? 'desc' : 'asc' } : undefined, [sorting]);
 
   const { data: queryData, loading: isLoading } = useIncidentsQuery(pagination.pageIndex + 1, pagination.pageSize, filter, sort);
   const [createIncidentMutate, { loading: isCreating }] = useCreateIncidentMutation();
   const { data: catData } = useCategories();
   const { data: prData } = usePriorities();
+  const { data: stData } = useQuery(gql`query { catalogStatuses { id name } }`, { fetchPolicy: 'cache-and-network' });
   const categories = (catData as { catalogCategories?: Array<{ id: string; name: string }> })?.catalogCategories;
   const priorities = (prData as { catalogPriorities?: Array<{ id: string; name: string }> })?.catalogPriorities;
+  const statuses = (stData as { catalogStatuses?: Array<{ id: string; name: string }> })?.catalogStatuses;
+
+  const statusMap = useMemo(() => { const m: Record<string, string> = {}; statuses?.forEach(s => { m[s.id] = s.name }); return m; }, [statuses]);
+  const priorityMap = useMemo(() => { const m: Record<string, string> = {}; priorities?.forEach(p => { m[p.id] = p.name }); return m; }, [priorities]);
+  const categoryMap = useMemo(() => { const m: Record<string, string> = {}; categories?.forEach(c => { m[c.id] = c.name }); return m; }, [categories]);
 
   const data = (queryData as Record<string, unknown>)?.incidents as { items: Incident[]; total: number; totalPages: number } | undefined;
 
   const columns = useMemo(() => [
     columnHelper.accessor('title', { header: 'Titulo', cell: (info) => (<button type="button" className="text-left font-medium text-primary hover:underline" onClick={() => navigate({ to: '/incidents/$incidentId', params: { incidentId: info.row.original.id } })}>{info.getValue()}</button>) }),
-    columnHelper.accessor('statusId', { header: 'Estado', cell: (info) => (<Badge variant="secondary" className={STATUS_COLORS[info.getValue()]}>{STATUS_LABELS[info.getValue()] ?? info.getValue()}</Badge>) }),
-    columnHelper.accessor('priorityId', { header: 'Prioridad', cell: (info) => (<Badge variant="secondary" className={PRIORITY_COLORS[info.getValue()]}>{PRIORITY_LABELS[info.getValue()] ?? info.getValue()}</Badge>) }),
-    columnHelper.accessor('categoryId', { header: 'Categoria', cell: (info) => info.getValue() }),
+    columnHelper.accessor('statusId', { header: 'Estado', cell: (info) => (<Badge variant="secondary">{statusMap[info.getValue()] ?? info.getValue()}</Badge>) }),
+    columnHelper.accessor('priorityId', { header: 'Prioridad', cell: (info) => (<Badge variant="secondary">{priorityMap[info.getValue()] ?? info.getValue()}</Badge>) }),
+    columnHelper.accessor('categoryId', { header: 'Categoria', cell: (info) => categoryMap[info.getValue()] ?? info.getValue() }),
     columnHelper.accessor('createdBy', { header: 'Creado por', cell: (info) => (info.getValue() as { name: string } | null)?.name ?? '—' }),
     columnHelper.accessor('assignedTo', { header: 'Asignado a', cell: (info) => (info.getValue() as { name: string } | null)?.name ?? 'Sin asignar' }),
     columnHelper.accessor('createdAt', { header: 'Fecha', cell: (info) => format(new Date(info.getValue() as string), 'dd/MM/yyyy') }),
     columnHelper.display({ id: 'actions', header: '', cell: (info) => (<Button variant="ghost" size="icon" onClick={() => navigate({ to: '/incidents/$incidentId', params: { incidentId: info.row.original.id } })}><Eye className="size-4" /></Button>) }),
-  ], [navigate]);
+  ], [navigate, statusMap, priorityMap, categoryMap]);
 
   const table = useReactTable({ data: data?.items ?? [], columns, pageCount: data?.totalPages ?? 0, state: { pagination, sorting, columnFilters }, onPaginationChange: setPagination, onSortingChange: setSorting, onColumnFiltersChange: setColumnFilters, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(), getFilteredRowModel: getFilteredRowModel(), manualPagination: true, manualSorting: true, manualFiltering: true });
 
@@ -71,7 +78,7 @@ export function IncidentsPage() {
         }
       }
       setPagination({ pageIndex: 0, pageSize: 10 }); setDialogOpen(false);
-      setNewIncident({ title: '', description: '', category: '', categoryId: '', subcategoryId: '', priorityId: '', priority: 'MEDIUM' });
+      setNewIncident({ title: '', description: '', categoryId: '', subcategoryId: '', priorityId: '' });
       setSelectedFiles([]);
       toast.success(incId && selectedFiles.length > 0 ? `Incidencia creada con ${selectedFiles.length} archivos` : 'Incidencia creada');
     } catch { toast.error('Error al crear la incidencia'); }
@@ -103,9 +110,9 @@ export function IncidentsPage() {
                 </div>
                 <div className="space-y-2">
                   <Label>Prioridad</Label>
-                  <Select value={newIncident.priority} onValueChange={(v) => setNewIncident({ ...newIncident, priority: v ?? 'MEDIUM' })}>
-                    <SelectTrigger>{newIncident.priority ? <span>{PRIORITY_LABELS[newIncident.priority] ?? newIncident.priority}</span> : <SelectValue placeholder="Seleccionar..." />}</SelectTrigger>
-                    <SelectContent>{priorities?.map(p => (<SelectItem key={p.id} value={p.name.toUpperCase().replace(/ /g, '_')}>{p.name}</SelectItem>))}</SelectContent>
+                  <Select value={newIncident.priorityId || ''} onValueChange={(v) => setNewIncident({ ...newIncident, priorityId: v || '' })}>
+                    <SelectTrigger>{newIncident.priorityId ? <span>{priorityMap[newIncident.priorityId] ?? 'Seleccionar...'}</span> : <SelectValue placeholder="Seleccionar..." />}</SelectTrigger>
+                    <SelectContent>{priorities?.map(p => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}</SelectContent>
                   </Select>
                 </div>
               </div>
@@ -128,12 +135,12 @@ export function IncidentsPage() {
       <div className="flex flex-wrap gap-4">
         <div className="relative flex-1"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" /><Input placeholder="Buscar incidencias..." className="pl-8" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
-          <SelectTrigger className="w-40">{statusFilter !== 'all' ? <span>{STATUS_LABELS[statusFilter] ?? statusFilter}</span> : <SelectValue placeholder="Estado" />}</SelectTrigger>
-          <SelectContent><SelectItem value="all">Todos</SelectItem><SelectItem value="PENDING">{STATUS_LABELS.PENDING}</SelectItem><SelectItem value="IN_PROGRESS">{STATUS_LABELS.IN_PROGRESS}</SelectItem><SelectItem value="RESOLVED">{STATUS_LABELS.RESOLVED}</SelectItem><SelectItem value="CLOSED">{STATUS_LABELS.CLOSED}</SelectItem></SelectContent>
+          <SelectTrigger className="w-40">{statusFilter !== 'all' ? <span>{statusMap[statusFilter] ?? statusFilter}</span> : <SelectValue placeholder="Estado" />}</SelectTrigger>
+          <SelectContent><SelectItem value="all">Todos</SelectItem>{statuses?.map(s => (<SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>))}</SelectContent>
         </Select>
         <Select value={priorityFilter} onValueChange={(v) => setPriorityFilter(v ?? 'all')}>
-          <SelectTrigger className="w-40">{priorityFilter !== 'all' ? <span>{PRIORITY_LABELS[priorityFilter] ?? priorityFilter}</span> : <SelectValue placeholder="Prioridad" />}</SelectTrigger>
-          <SelectContent><SelectItem value="all">Todas</SelectItem><SelectItem value="LOW">{PRIORITY_LABELS.LOW}</SelectItem><SelectItem value="MEDIUM">{PRIORITY_LABELS.MEDIUM}</SelectItem><SelectItem value="HIGH">{PRIORITY_LABELS.HIGH}</SelectItem><SelectItem value="CRITICAL">{PRIORITY_LABELS.CRITICAL}</SelectItem></SelectContent>
+          <SelectTrigger className="w-40">{priorityFilter !== 'all' ? <span>{priorityMap[priorityFilter] ?? priorityFilter}</span> : <SelectValue placeholder="Prioridad" />}</SelectTrigger>
+          <SelectContent><SelectItem value="all">Todas</SelectItem>{priorities?.map(p => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}</SelectContent>
         </Select>
       </div>
 
