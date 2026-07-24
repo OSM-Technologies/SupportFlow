@@ -3,6 +3,7 @@ import { ConfigModule } from './infrastructure/config/config.module';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { GraphQLModule } from './infrastructure/graphql/graphql.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
+import { PermissionsModule } from './modules/permissions/permissions.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { IncidentsModule } from './modules/incidents/incidents.module';
@@ -15,6 +16,7 @@ import { ReportsModule } from './modules/reports/reports.module';
     PrismaModule,
     GraphQLModule,
     StorageModule,
+    PermissionsModule,
     AuthModule,
     UsersModule,
     IncidentsModule,
