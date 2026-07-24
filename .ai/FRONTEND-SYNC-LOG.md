@@ -33,4 +33,12 @@
 ## Current State
 - 120 tests passing across 13 suites
 - API build ✅ | Web build ✅
-- 3 contract mismatches resolved
+- 6 contract mismatches resolved
+
+### Mismatch #6 — Dashboard chart labels used hardcoded enum values
+- **Feature**: Dashboard metrics visualization
+- **Frontend behavior**: Charts used STATUS_LABELS, PRIORITY_LABELS, CHART_COLORS maps with old enum keys
+- **Backend behavior**: statusId, priorityId, categoryId are catalog ObjectIds, not enum strings
+- **Mismatch**: All chart labels showed raw IDs or empty strings. Metric counts (pending, resolved, etc.) always 0.
+- **Frontend changes**: Load catalog statuses/priorities/categories via GraphQL, build label maps, use dynamic color palette
+- **Validation**: API 120 tests ✅, web build ✅, visual verification needed
