@@ -200,3 +200,90 @@ model PermissionUsage {
   @@index([consumedAt])
   @@map("permission_usages")
 }
+
+model Category {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subcategories Subcategory[]
+
+  @@map("categories")
+}
+
+model Subcategory {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category   Category @relation(fields: [categoryId], references: [id])
+  categoryId String   @db.ObjectId
+
+  @@index([categoryId])
+  @@map("subcategories")
+}
+
+model Priority {
+  id                   String   @id @default(auto()) @map("_id") @db.ObjectId
+  name                 String   @unique
+  description          String?
+  order                Int      @default(0)
+  isActive             Boolean  @default(true)
+  responseTimeTarget   Int?
+  resolutionTimeTarget Int?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@map("priorities")
+}
+
+model Status {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String   @unique
+  description String?
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  fromTransitions StatusTransition[] @relation("FromStatus")
+  toTransitions   StatusTransition[] @relation("ToStatus")
+
+  @@map("statuses")
+}
+
+model StatusTransition {
+  id                 String  @id @default(auto()) @map("_id") @db.ObjectId
+  isActive           Boolean @default(true)
+  requiredPermission String?
+
+  fromStatus   Status @relation("FromStatus", fields: [fromStatusId], references: [id])
+  fromStatusId String @db.ObjectId
+
+  toStatus   Status @relation("ToStatus", fields: [toStatusId], references: [id])
+  toStatusId String @db.ObjectId
+
+  @@index([fromStatusId])
+  @@index([toStatusId])
+  @@unique([fromStatusId, toStatusId])
+  @@map("status_transitions")
+}
+
+model Tag {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String   @unique
+  color     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("tags")
+}
