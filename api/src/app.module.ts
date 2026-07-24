@@ -5,6 +5,7 @@ import { GraphQLModule } from './infrastructure/graphql/graphql.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
 import { CatalogsModule } from './modules/catalogs/catalogs.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { IncidentsModule } from './modules/incidents/incidents.module';
@@ -19,6 +20,7 @@ import { ReportsModule } from './modules/reports/reports.module';
     StorageModule,
     PermissionsModule,
     CatalogsModule,
+    SettingsModule,
     AuthModule,
     UsersModule,
     IncidentsModule,
