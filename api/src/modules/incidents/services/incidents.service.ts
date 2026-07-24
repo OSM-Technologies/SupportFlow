@@ -19,7 +19,7 @@ export class IncidentsService {
 
   async findAll(page: number, limit: number, filter?: IncidentFilterInput, sort?: IncidentSortInput) {
     const skip = (page - 1) * limit;
-    const where: Record<string, unknown> = { deletedAt: undefined };
+    const where: Record<string, unknown> = { deletedAt: null };
 
     if (filter?.statusId) where.statusId = filter.statusId;
     if (filter?.priorityId) where.priorityId = filter.priorityId;

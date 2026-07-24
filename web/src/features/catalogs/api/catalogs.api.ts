@@ -1,10 +1,10 @@
 import { useQuery, useMutation, useApolloClient } from '@apollo/client/react';
 import { gql } from '@apollo/client';
 
-const CATEGORIES_QUERY = gql`query { catalogCategories { id name description isActive order } }`;
-const STATUSES_QUERY = gql`query { catalogStatuses { id name description order } }`;
-const PRIORITIES_QUERY = gql`query { catalogPriorities { id name description order responseTimeTarget } }`;
-const TAGS_QUERY = gql`query { catalogTags { id name color isActive } }`;
+const CATEGORIES_QUERY = gql`query CatalogCategories { catalogCategories { id name description isActive order } }`;
+const STATUSES_QUERY = gql`query CatalogStatuses { catalogStatuses { id name description order } }`;
+const PRIORITIES_QUERY = gql`query CatalogPriorities { catalogPriorities { id name description order responseTimeTarget } }`;
+const TAGS_QUERY = gql`query CatalogTags { catalogTags { id name color isActive } }`;
 const SUBCATEGORIES_QUERY = gql`query Subcategories($categoryId: String) { catalogSubcategories(categoryId: $categoryId) { id name description isActive categoryId } }`;
 
 const CREATE_CATEGORY = gql`mutation CreateCategory($input: CatInput!) { createCategory(input: $input) { id name } }`;
@@ -36,8 +36,8 @@ function useCatMutation(createDoc: any, updateDoc: any, refetch: string) {
   };
 }
 
-export function useCategoryMutations() { return useCatMutation(CREATE_CATEGORY, UPDATE_CATEGORY, 'catalogCategories'); }
-export function usePriorityMutations() { return useCatMutation(CREATE_PRIORITY, UPDATE_PRIORITY, 'catalogPriorities'); }
-export function useStatusMutations() { return useCatMutation(CREATE_STATUS, UPDATE_STATUS, 'catalogStatuses'); }
-export function useTagMutations() { return useCatMutation(CREATE_TAG, UPDATE_TAG, 'catalogTags'); }
+export function useCategoryMutations() { return useCatMutation(CREATE_CATEGORY, UPDATE_CATEGORY, 'CatalogCategories'); }
+export function usePriorityMutations() { return useCatMutation(CREATE_PRIORITY, UPDATE_PRIORITY, 'CatalogPriorities'); }
+export function useStatusMutations() { return useCatMutation(CREATE_STATUS, UPDATE_STATUS, 'CatalogStatuses'); }
+export function useTagMutations() { return useCatMutation(CREATE_TAG, UPDATE_TAG, 'CatalogTags'); }
 export function useSubcategoryMutations() { return useCatMutation(CREATE_SUBCAT, UPDATE_SUBCAT, 'catalogSubcategories'); }
