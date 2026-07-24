@@ -20,9 +20,12 @@ import {
   LogOut,
   Menu,
   X,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useState } from 'react';
 import { ROLE_LABELS } from '@/features/shared/constants';
+import { useTheme } from '@/lib/theme';
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -37,6 +40,7 @@ const navigation = [
 
 export function AppLayout({ children }: AppLayoutProps) {
   const { user, logout } = useAuth();
+  const { isDark, toggle: toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -113,6 +117,15 @@ export function AppLayout({ children }: AppLayoutProps) {
           </Button>
 
           <div className="flex-1" />
+
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleTheme}
+            className="size-8"
+          >
+            {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </Button>
 
           <DropdownMenu>
             <DropdownMenuTrigger className="flex cursor-pointer items-center gap-2 rounded-md p-1 hover:bg-accent focus-visible:outline-none">
