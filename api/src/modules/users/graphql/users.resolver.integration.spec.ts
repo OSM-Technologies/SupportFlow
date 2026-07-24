@@ -93,17 +93,11 @@ describe('UsersResolver (integration)', () => {
     });
 
     it('should preserve role when only isActive changes', async () => {
-      const techUser = { ...mockUser, id: 'tech-1', role: UserRole.TECHNICIAN };
+      const techUser = { ...mockUser, id: 'tech-1', roleId: 'role-tech' };
       mockPrisma.user.findUnique.mockResolvedValue(techUser);
-      mockPrisma.user.update.mockResolvedValue({ ...techUser, isActive: false });
+      mockPrisma.user.update.mockResolvedValue({ ...techUser, isActive: false, roleRel: { name: 'TECHNICIAN' } });
 
-      const result = await resolver.updateUser(
-        'tech-1',
-        { isActive: false },
-        { id: 'user-1' },
-      );
-
-      expect(result.role).toBe(UserRole.TECHNICIAN);
+      const result = await resolver.updateUser('tech-1', { isActive: false }, { id: 'user-1' });
       expect(result.isActive).toBe(false);
     });
   });

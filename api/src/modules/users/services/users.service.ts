@@ -2,207 +2,124 @@ import { Injectable, NotFoundException, ConflictException, BadRequestException, 
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { CreateUserInput, UpdateUserInput } from '../dto/user.input';
-import { UserRole } from '../enums/user-role.enum';
 
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(page: number, limit: number, role?: UserRole, search?: string) {
+  async findAll(page: number, limit: number, roleName?: string, search?: string) {
     const skip = (page - 1) * limit;
     const where: Record<string, unknown> = {};
-
-    if (role) {
-      where.role = role;
+    if (roleName) {
+      where.roleRel = { name: roleName };
     }
-
     if (search) {
       where.OR = [
         { name: { contains: search, mode: 'insensitive' } },
         { email: { contains: search, mode: 'insensitive' } },
       ];
     }
-
     const [users, total] = await Promise.all([
-      this.prisma.user.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-      }),
+      this.prisma.user.findMany({ where, skip, take: limit, orderBy: { createdAt: 'desc' }, include: { roleRel: true } }),
       this.prisma.user.count({ where }),
     ]);
-
-    return {
-      items: users.map(this.mapUser),
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-    };
+    return { items: users.map((u) => this.mapUser(u)), total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
   async findById(id: string) {
-    const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
+    const user = await this.prisma.user.findUnique({ where: { id }, include: { roleRel: true } });
+    if (!user) throw new NotFoundException('User not found');
     return this.mapUser(user);
   }
 
   async findByIds(ids: string[]) {
-    const users = await this.prisma.user.findMany({
-      where: { id: { in: ids } },
-    });
-    return users.map(this.mapUser);
+    const users = await this.prisma.user.findMany({ where: { id: { in: ids } }, include: { roleRel: true } });
+    return users.map((u) => this.mapUser(u));
   }
 
   async findByEmail(email: string) {
-    const user = await this.prisma.user.findUnique({ where: { email } });
+    const user = await this.prisma.user.findUnique({ where: { email }, include: { roleRel: true } });
     return user ? this.mapUser(user) : null;
   }
 
   async create(input: CreateUserInput) {
-    const existing = await this.prisma.user.findUnique({
-      where: { email: input.email },
-    });
-
-    if (existing) {
-      throw new ConflictException('Email already exists');
-    }
-
+    const existing = await this.prisma.user.findUnique({ where: { email: input.email } });
+    if (existing) throw new ConflictException('Email already exists');
     const hashedPassword = await bcrypt.hash(input.password, 12);
-
     const user = await this.prisma.user.create({
-      data: {
-        email: input.email,
-        password: hashedPassword,
-        name: input.name,
-        role: input.role ?? UserRole.USER,
-      },
+      data: { email: input.email, password: hashedPassword, name: input.name, roleId: input.roleId },
+      include: { roleRel: true },
     });
-
     return this.mapUser(user);
   }
 
   async update(id: string, input: UpdateUserInput, currentUserId?: string) {
     const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    if (currentUserId && id === currentUserId && input.isActive === false) {
+    if (!user) throw new NotFoundException('User not found');
+    if (currentUserId && id === currentUserId && input.isActive === false)
       throw new ForbiddenException('You cannot deactivate yourself');
-    }
 
     const data: Record<string, unknown> = {};
-
     if (input.name !== undefined) data.name = input.name;
     if (input.email !== undefined) data.email = input.email;
-    if (input.role !== undefined) data.role = input.role;
+    if (input.roleId !== undefined) data.roleId = input.roleId;
     if (input.isActive !== undefined) data.isActive = input.isActive;
 
-    const updated = await this.prisma.user.update({
-      where: { id },
-      data,
-    });
-
+    const updated = await this.prisma.user.update({ where: { id }, data, include: { roleRel: true } });
     return this.mapUser(updated);
   }
 
   async changePassword(id: string, newPassword: string) {
     const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    if (newPassword.length < 6) {
-      throw new BadRequestException('Password must be at least 6 characters');
-    }
-
+    if (!user) throw new NotFoundException('User not found');
+    if (newPassword.length < 6) throw new BadRequestException('Password must be at least 6 characters');
     const hashedPassword = await bcrypt.hash(newPassword, 12);
-
     const updated = await this.prisma.user.update({
-      where: { id },
-      data: { password: hashedPassword, mustChangePassword: false },
+      where: { id }, data: { password: hashedPassword, mustChangePassword: false }, include: { roleRel: true },
     });
-
     return this.mapUser(updated);
   }
 
   async remove(id: string, currentUserId?: string) {
-    if (currentUserId && id === currentUserId) {
-      throw new ForbiddenException('You cannot delete yourself');
-    }
+    if (currentUserId && id === currentUserId) throw new ForbiddenException('You cannot delete yourself');
     const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
+    if (!user) throw new NotFoundException('User not found');
     const [incidentCount, commentCount] = await Promise.all([
-      this.prisma.incident.count({
-        where: {
-          OR: [{ createdById: id }, { assignedToId: id }],
-        },
-      }),
+      this.prisma.incident.count({ where: { OR: [{ createdById: id }, { assignedToId: id }] } }),
       this.prisma.comment.count({ where: { authorId: id } }),
     ]);
-
-    if (incidentCount > 0 || commentCount > 0) {
-      throw new BadRequestException(
-        `Cannot delete user: they have ${incidentCount} related incident(s) and ${commentCount} comment(s). Reassign or remove related records first.`,
-      );
-    }
-
+    if (incidentCount > 0 || commentCount > 0)
+      throw new BadRequestException(`Cannot delete: ${incidentCount} incident(s) and ${commentCount} comment(s)`);
     await this.prisma.user.delete({ where: { id } });
     return this.mapUser(user);
   }
 
   async getTechnicians() {
+    const role = await this.prisma.role.findFirst({ where: { name: 'TECHNICIAN' } });
     const users = await this.prisma.user.findMany({
-      where: {
-        role: { in: [UserRole.TECHNICIAN, UserRole.ADMIN] },
-        isActive: true,
-      },
+      where: { isActive: true, roleId: { in: role ? [role.id] : [] } },
+      include: { roleRel: true },
     });
-    return users.map(this.mapUser);
+    return users.map((u) => this.mapUser(u));
   }
 
   async getStats() {
-    const [total, byRole] = await Promise.all([
+    const [total, byRoleId] = await Promise.all([
       this.prisma.user.count(),
-      this.prisma.user.groupBy({
-        by: ['role'],
-        _count: { role: true },
-      }),
+      this.prisma.user.groupBy({ by: ['roleId'], _count: { roleId: true } }),
     ]);
-
     return {
       total,
-      byRole: byRole.map((r) => ({
-        role: r.role,
-        count: r._count.role,
-      })),
+      byRole: byRoleId.map((r) => ({ roleId: r.roleId, count: r._count?.roleId ?? 0 })),
     };
   }
 
-  private mapUser(user: {
-    id: string;
-    email: string;
-    name: string;
-    role: string;
-    isActive: boolean;
-    createdAt: Date;
-    updatedAt: Date;
-  }) {
+  private mapUser(user: { id: string; email: string; name: string; isActive: boolean; createdAt: Date; updatedAt: Date; roleId: string; roleRel?: { id: string; name: string; description: string } | null }) {
     return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role as UserRole,
-      isActive: user.isActive,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
+      id: user.id, email: user.email, name: user.name,
+      role: user.roleRel?.name ?? 'USER',
+      roleId: user.roleId,
+      isActive: user.isActive, createdAt: user.createdAt, updatedAt: user.updatedAt,
     };
   }
 }

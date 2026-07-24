@@ -51,6 +51,9 @@ describe('IncidentsResolver (integration)', () => {
     incidentEvent: {
       create: jest.fn(),
     },
+    status: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'status-new', name: 'Nuevo' }),
+    },
     user: {
       findUnique: jest.fn().mockResolvedValue({
         id: 'user-1',
@@ -132,15 +135,10 @@ describe('IncidentsResolver (integration)', () => {
         ...mockIncident,
         title: 'New Incident',
         description: 'A new test incident description text',
-        category: 'Hardware',
       });
 
       const result = await resolver.createIncident(
-        {
-          title: 'New Incident',
-          description: 'A new test incident description text',
-          category: 'Hardware',
-        },
+        { title: 'New Incident', description: 'A new test incident description text', categoryId: 'cat-1', priorityId: 'prio-1' },
         { id: 'user-1', email: 'user@test.com', name: 'Test', role: 'USER' },
       );
 

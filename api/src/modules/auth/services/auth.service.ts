@@ -22,6 +22,7 @@ export class AuthService {
   async login(dto: LoginDto): Promise<TokenResponse> {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
+      include: { roleRel: true },
     });
 
     if (!user || !user.isActive) {
@@ -33,13 +34,13 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    return this.generateTokens(user.id, user.email, user.role);
+    return this.generateTokens(user.id, user.email, user.roleRel?.name ?? 'USER');
   }
 
   async refresh(dto: RefreshTokenDto): Promise<TokenResponse> {
     const refreshTokenDoc = await this.prisma.refreshToken.findUnique({
       where: { token: dto.refreshToken },
-      include: { user: true },
+      include: { user: { include: { roleRel: true } } },
     });
 
     if (!refreshTokenDoc || refreshTokenDoc.expiresAt < new Date()) {
@@ -60,7 +61,7 @@ export class AuthService {
       throw new UnauthorizedException('User is inactive');
     }
 
-    return this.generateTokens(user.id, user.email, user.role);
+    return this.generateTokens(user.id, user.email, user.roleRel?.name ?? 'USER');
   }
 
   async logoutAll(userId: string): Promise<void> {
@@ -70,9 +71,7 @@ export class AuthService {
   }
 
   async getProfile(userId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { roleRel: true } });
 
     if (!user) {
       throw new UnauthorizedException();
@@ -82,7 +81,7 @@ export class AuthService {
       id: user.id,
       email: user.email,
       name: user.name,
-      role: user.role,
+      role: user.roleRel?.name ?? 'USER',
       isActive: user.isActive,
       mustChangePassword: user.mustChangePassword,
       createdAt: user.createdAt,

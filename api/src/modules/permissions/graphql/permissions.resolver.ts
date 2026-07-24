@@ -98,7 +98,7 @@ export class PermissionsResolver {
     const role = await this.prisma.role.findUnique({ where: { id } });
     if (!role) throw new Error('Role not found');
     if (role.isSystem) throw new Error('Cannot delete system roles');
-    const userCount = await this.prisma.user.count({ where: { role: role.name as any } });
+    const userCount = await this.prisma.user.count({ where: { roleId: role.id } });
     if (userCount > 0) throw new Error(`Cannot delete: ${userCount} users have this role. Reassign them first.`);
     await this.prisma.rolePermission.deleteMany({ where: { roleId: id } });
     await this.prisma.role.delete({ where: { id } });

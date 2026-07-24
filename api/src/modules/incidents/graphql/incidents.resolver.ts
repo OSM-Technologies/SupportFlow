@@ -68,10 +68,7 @@ export class IncidentsResolver {
     @Args('limit', { type: () => Int, defaultValue: 10 }) limit: number,
     @Args('status', { type: () => String, nullable: true }) status?: string,
   ) {
-    const filter: IncidentFilterInput = {
-      createdById: user.id,
-      status,
-    };
+    const filter: IncidentFilterInput = { createdById: user.id, statusId: status };
     return this.incidentsService.findAll(page, limit, filter).then((r) => r.items);
   }
 

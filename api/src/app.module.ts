@@ -7,6 +7,7 @@ import { PermissionsModule } from './modules/permissions/permissions.module';
 import { CatalogsModule } from './modules/catalogs/catalogs.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { IncidentsModule } from './modules/incidents/incidents.module';
@@ -23,6 +24,7 @@ import { ReportsModule } from './modules/reports/reports.module';
     CatalogsModule,
     SettingsModule,
     NotificationsModule,
+    AuditModule,
     AuthModule,
     UsersModule,
     IncidentsModule,

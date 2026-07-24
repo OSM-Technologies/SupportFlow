@@ -87,6 +87,7 @@ describe('AuthService', () => {
       expect(result).toHaveProperty('expiresIn');
       expect(prisma.user.findUnique).toHaveBeenCalledWith({
         where: { email: 'test@example.com' },
+        include: { roleRel: true },
       });
     });
 

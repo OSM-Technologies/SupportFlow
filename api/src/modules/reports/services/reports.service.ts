@@ -16,14 +16,14 @@ export class ReportsService {
         orderBy: { createdAt: 'desc' },
       }),
       this.prisma.incident.groupBy({
-        by: ['status'],
+        by: ['statusId'],
         where: { deletedAt: null },
-        _count: { status: true },
+        _count: { statusId: true },
       }),
       this.prisma.incident.groupBy({
-        by: ['priority'],
+        by: ['priorityId'],
         where: { deletedAt: null },
-        _count: { priority: true },
+        _count: { priorityId: true },
       }),
       this.prisma.incident.groupBy({
         by: ['assignedToId'],
@@ -35,17 +35,17 @@ export class ReportsService {
     return {
       generatedAt: new Date().toISOString(),
       totalIncidents: incidents.length,
-      byStatus: byStatus.map((s) => ({ status: s.status, count: s._count.status })),
-      byPriority: byPriority.map((p) => ({ priority: p.priority, count: p._count.priority })),
+      byStatus: byStatus.map((s) => ({ statusId: s.statusId, count: s._count?.statusId ?? 0 })),
+      byPriority: byPriority.map((p) => ({ priorityId: p.priorityId, count: p._count?.priorityId ?? 0 })),
       byTechnician: byTechnician
         .filter((t) => t.assignedToId)
         .map((t) => ({ technicianId: t.assignedToId, count: t._count.assignedToId })),
       incidents: incidents.map((i) => ({
         id: i.id,
         title: i.title,
-        status: i.status,
-        priority: i.priority,
-        category: i.category,
+        status: i.statusId,
+        priority: i.priorityId,
+        category: i.categoryId,
         createdBy: i.createdBy.name,
         assignedTo: i.assignedTo?.name ?? 'Unassigned',
         createdAt: i.createdAt,
@@ -56,7 +56,7 @@ export class ReportsService {
 
   async getReportByUser(userId: string) {
     const [user, incidents] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: userId } }),
+      this.prisma.user.findUnique({ where: { id: userId }, include: { roleRel: true } }),
       this.prisma.incident.findMany({
         where: { createdById: userId, deletedAt: null },
         orderBy: { createdAt: 'desc' },
@@ -69,14 +69,14 @@ export class ReportsService {
 
     return {
       generatedAt: new Date().toISOString(),
-      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+      user: { id: user.id, name: user.name, email: user.email, role: user.roleRel?.name ?? 'USER' },
       totalIncidents: incidents.length,
       incidents: incidents.map((i) => ({
         id: i.id,
         title: i.title,
-        status: i.status,
-        priority: i.priority,
-        category: i.category,
+        status: i.statusId,
+        priority: i.priorityId,
+        category: i.categoryId,
         createdAt: i.createdAt,
         updatedAt: i.updatedAt,
       })),
@@ -101,7 +101,7 @@ export class ReportsService {
 
     const byStatus = incidents.reduce(
       (acc, i) => {
-        acc[i.status] = (acc[i.status] ?? 0) + 1;
+        acc[i.statusId] = (acc[i.statusId] ?? 0) + 1;
         return acc;
       },
       {} as Record<string, number>,
@@ -122,9 +122,9 @@ export class ReportsService {
       incidents: incidents.map((i) => ({
         id: i.id,
         title: i.title,
-        status: i.status,
-        priority: i.priority,
-        category: i.category,
+        status: i.statusId,
+        priority: i.priorityId,
+        category: i.categoryId,
         createdBy: i.createdBy.name,
         createdAt: i.createdAt,
         updatedAt: i.updatedAt,
