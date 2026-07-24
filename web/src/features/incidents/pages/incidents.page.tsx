@@ -34,7 +34,7 @@ export function IncidentsPage() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const filter = useMemo(() => { const f: Record<string, unknown> = {}; if (search) f.search = search; if (statusFilter !== 'all') f.status = statusFilter; if (priorityFilter !== 'all') f.priority = priorityFilter; return f; }, [search, statusFilter, priorityFilter]);
+  const filter = useMemo(() => { const f: Record<string, unknown> = {}; if (search) f.search = search; if (statusFilter !== 'all') f.statusId = statusFilter; if (priorityFilter !== 'all') f.priority = priorityFilter; return f; }, [search, statusFilter, priorityFilter]);
   const sort = useMemo(() => sorting.length > 0 ? { field: sorting[0].id, direction: sorting[0].desc ? 'desc' : 'asc' } : undefined, [sorting]);
 
   const { data: queryData, loading: isLoading } = useIncidentsQuery(pagination.pageIndex + 1, pagination.pageSize, filter, sort);
@@ -48,9 +48,9 @@ export function IncidentsPage() {
 
   const columns = useMemo(() => [
     columnHelper.accessor('title', { header: 'Titulo', cell: (info) => (<button type="button" className="text-left font-medium text-primary hover:underline" onClick={() => navigate({ to: '/incidents/$incidentId', params: { incidentId: info.row.original.id } })}>{info.getValue()}</button>) }),
-    columnHelper.accessor('status', { header: 'Estado', cell: (info) => (<Badge variant="secondary" className={STATUS_COLORS[info.getValue()]}>{STATUS_LABELS[info.getValue()] ?? info.getValue()}</Badge>) }),
-    columnHelper.accessor('priority', { header: 'Prioridad', cell: (info) => (<Badge variant="secondary" className={PRIORITY_COLORS[info.getValue()]}>{PRIORITY_LABELS[info.getValue()] ?? info.getValue()}</Badge>) }),
-    columnHelper.accessor('category', { header: 'Categoria', cell: (info) => info.getValue() }),
+    columnHelper.accessor('statusId', { header: 'Estado', cell: (info) => (<Badge variant="secondary" className={STATUS_COLORS[info.getValue()]}>{STATUS_LABELS[info.getValue()] ?? info.getValue()}</Badge>) }),
+    columnHelper.accessor('priorityId', { header: 'Prioridad', cell: (info) => (<Badge variant="secondary" className={PRIORITY_COLORS[info.getValue()]}>{PRIORITY_LABELS[info.getValue()] ?? info.getValue()}</Badge>) }),
+    columnHelper.accessor('categoryId', { header: 'Categoria', cell: (info) => info.getValue() }),
     columnHelper.accessor('createdBy', { header: 'Creado por', cell: (info) => (info.getValue() as { name: string } | null)?.name ?? '—' }),
     columnHelper.accessor('assignedTo', { header: 'Asignado a', cell: (info) => (info.getValue() as { name: string } | null)?.name ?? 'Sin asignar' }),
     columnHelper.accessor('createdAt', { header: 'Fecha', cell: (info) => format(new Date(info.getValue() as string), 'dd/MM/yyyy') }),

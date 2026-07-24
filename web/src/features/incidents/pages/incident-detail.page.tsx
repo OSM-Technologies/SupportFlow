@@ -45,9 +45,9 @@ export function IncidentDetailPage() {
         <Button variant="ghost" size="icon" onClick={() => navigate({ to: '/incidents' })}><ArrowLeft className="size-5" /></Button>
         <div className="flex-1"><h1 className="text-2xl font-bold">{incident.title}</h1>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Badge variant="secondary" className={STATUS_COLORS[incident.status]}>{STATUS_LABELS[incident.status]}</Badge>
-            <Badge variant="secondary" className={PRIORITY_COLORS[incident.priority]}>{PRIORITY_LABELS[incident.priority]}</Badge>
-            <Badge variant="outline">{incident.category}</Badge>
+            <Badge variant="secondary" className={STATUS_COLORS[incident.statusId]}>{STATUS_LABELS[incident.statusId]}</Badge>
+            <Badge variant="secondary" className={PRIORITY_COLORS[incident.priorityId]}>{PRIORITY_LABELS[incident.priorityId]}</Badge>
+            <Badge variant="outline">{incident.categoryId}</Badge>
           </div>
         </div>
       </div>
@@ -91,8 +91,8 @@ export function IncidentDetailPage() {
         <div className="space-y-6">
           <Card><CardHeader><CardTitle className="text-lg">Estado</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              <Select value={incident.status} onValueChange={(v) => v && updateStatusMutate({ variables: { id: incidentId, status: v } })}>
-                <SelectTrigger><span>{STATUS_LABELS[incident.status] ?? incident.status}</span></SelectTrigger>
+              <Select value={incident.statusId} onValueChange={(v) => v && updateStatusMutate({ variables: { id: incidentId, status: v } })}>
+                <SelectTrigger><span>{STATUS_LABELS[incident.statusId] ?? incident.statusId}</span></SelectTrigger>
                 <SelectContent><SelectItem value="PENDING">{STATUS_LABELS.PENDING}</SelectItem><SelectItem value="IN_PROGRESS">{STATUS_LABELS.IN_PROGRESS}</SelectItem><SelectItem value="RESOLVED">{STATUS_LABELS.RESOLVED}</SelectItem><SelectItem value="CLOSED">{STATUS_LABELS.CLOSED}</SelectItem></SelectContent>
               </Select>
             </CardContent>

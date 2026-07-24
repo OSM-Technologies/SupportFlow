@@ -19,7 +19,7 @@ function formatMonth(month: string): string {
 
 export function DashboardPage() {
   const { data: metricsData, loading: isLoading } = useDashboardMetrics();
-  const metrics = (metricsData as { dashboardMetrics?: { totalIncidents: number; byStatus: Array<{ status: string; count: number }>; byPriority: Array<{ priority: string; count: number }>; byCategory: Array<{ category: string; count: number }>; byTechnician: Array<{ technicianId: string; count: number }>; byMonth: Array<{ month: string; count: number }>; userStats: { total: number; byRole: Array<{ role: string; count: number }> }; resolutionRate: number; avgResolutionDays: number } })?.dashboardMetrics;
+  const metrics = (metricsData as { dashboardMetrics?: { totalIncidents: number;     byStatus: Array<{ statusId: string; count: number }>; byPriority: Array<{ priorityId: string; count: number }>; byCategory: Array<{ categoryId: string; count: number }>; byTechnician: Array<{ technicianId: string; count: number }>; byMonth: Array<{ month: string; count: number }>; userStats: { total: number; byRole: Array<{ role: string; count: number }> }; resolutionRate: number; avgResolutionDays: number } })?.dashboardMetrics;
 
   if (isLoading) {
     return (
@@ -55,26 +55,26 @@ export function DashboardPage() {
     );
   }
 
-  const pendingCount = metrics.byStatus.find((s) => s.status === 'PENDING')?.count ?? 0;
-  const inProgressCount = metrics.byStatus.find((s) => s.status === 'IN_PROGRESS')?.count ?? 0;
-  const resolvedCount = metrics.byStatus.find((s) => s.status === 'RESOLVED')?.count ?? 0;
-  const closedCount = metrics.byStatus.find((s) => s.status === 'CLOSED')?.count ?? 0;
-  const criticalCount = metrics.byPriority.find((p) => p.priority === 'CRITICAL')?.count ?? 0;
+  const pendingCount = metrics.byStatus.find((s) => s.statusId === 'PENDING')?.count ?? 0;
+  const inProgressCount = metrics.byStatus.find((s) => s.statusId === 'IN_PROGRESS')?.count ?? 0;
+  const resolvedCount = metrics.byStatus.find((s) => s.statusId === 'RESOLVED')?.count ?? 0;
+  const closedCount = metrics.byStatus.find((s) => s.statusId === 'CLOSED')?.count ?? 0;
+  const criticalCount = metrics.byPriority.find((p) => p.priorityId === 'CRITICAL')?.count ?? 0;
 
   const statusData = metrics.byStatus.map((s) => ({
-    name: STATUS_LABELS[s.status] ?? s.status,
+    name: STATUS_LABELS[s.statusId] ?? s.statusId,
     value: s.count,
-    color: CHART_COLORS[s.status as keyof typeof CHART_COLORS] ?? '#9ca3af',
+    color: CHART_COLORS[s.statusId as keyof typeof CHART_COLORS] ?? '#9ca3af',
   }));
 
   const priorityData = metrics.byPriority.map((p) => ({
-    name: PRIORITY_LABELS[p.priority] ?? p.priority,
+    name: PRIORITY_LABELS[p.priorityId] ?? p.priorityId,
     value: p.count,
-    color: CHART_COLORS[p.priority as keyof typeof CHART_COLORS] ?? '#facc15',
+    color: CHART_COLORS[p.priorityId as keyof typeof CHART_COLORS] ?? '#facc15',
   }));
 
   const categoryData = metrics.byCategory.map((c) => ({
-    name: c.category,
+    name: c.categoryId,
     count: c.count,
   }));
 
