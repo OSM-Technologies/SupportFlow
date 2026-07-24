@@ -1,0 +1,205 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+type CategoryCount {
+  category: String!
+  count: Int!
+}
+
+input ChangePasswordInput {
+  currentPassword: String!
+  newPassword: String!
+}
+
+type Comment {
+  authorId: String!
+  content: String!
+  createdAt: Date!
+  id: ID!
+  incidentId: String!
+  updatedAt: Date!
+}
+
+input CreateCommentInput {
+  content: String!
+  incidentId: String!
+}
+
+input CreateIncidentInput {
+  category: String!
+  description: String!
+  priority: IncidentPriority! = MEDIUM
+  title: String!
+}
+
+input CreateUserInput {
+  email: String!
+  name: String!
+  password: String!
+  role: UserRole! = USER
+}
+
+type DashboardMetrics {
+  avgResolutionDays: Float!
+  byCategory: [CategoryCount!]!
+  byMonth: [MonthCount!]!
+  byPriority: [PriorityCount!]!
+  byStatus: [StatusCount!]!
+  byTechnician: [TechnicianCount!]!
+  resolutionRate: Float!
+  totalIncidents: Int!
+  userStats: UserStats!
+}
+
+"""Date custom scalar type"""
+scalar Date
+
+type Incident {
+  assignedTo: User
+  assignedToId: String
+  category: String!
+  comments: [Comment!]!
+  createdAt: Date!
+  createdBy: User!
+  createdById: String!
+  description: String!
+  id: ID!
+  priority: IncidentPriority!
+  status: IncidentStatus!
+  title: String!
+  updatedAt: Date!
+}
+
+input IncidentFilterInput {
+  assignedToId: String
+  category: String
+  createdById: String
+  priority: IncidentPriority
+  search: String
+  status: String
+}
+
+"""Incident priorities"""
+enum IncidentPriority {
+  CRITICAL
+  HIGH
+  LOW
+  MEDIUM
+}
+
+input IncidentSortInput {
+  direction: String! = "desc"
+  field: String! = "createdAt"
+}
+
+"""Incident statuses"""
+enum IncidentStatus {
+  CLOSED
+  IN_PROGRESS
+  PENDING
+  RESOLVED
+}
+
+type MonthCount {
+  count: Int!
+  month: String!
+}
+
+type Mutation {
+  addComment(input: CreateCommentInput!): Comment!
+  assignIncident(id: String!, technicianId: String!): Incident!
+  changePassword(input: ChangePasswordInput!): User!
+  createIncident(input: CreateIncidentInput!): Incident!
+  createUser(input: CreateUserInput!): User!
+  removeIncident(id: String!): Incident!
+  removeUser(id: String!): User!
+  updateIncident(id: String!, input: UpdateIncidentInput!): Incident!
+  updateIncidentStatus(id: String!, status: IncidentStatus!): Incident!
+  updateUser(id: String!, input: UpdateUserInput!): User!
+}
+
+type PaginatedIncidentResponse {
+  items: [Incident!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+type PaginatedUserResponse {
+  items: [User!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+type PriorityCount {
+  count: Int!
+  priority: String!
+}
+
+type Query {
+  dashboardMetrics: DashboardMetrics!
+  incident(id: String!): Incident!
+  incidents(filter: IncidentFilterInput, limit: Int! = 10, page: Int! = 1, sort: IncidentSortInput): PaginatedIncidentResponse!
+  me: User!
+  myIncidents(limit: Int! = 10, page: Int! = 1, status: String): [Incident!]!
+  technicians: [User!]!
+  user(id: String!): User!
+  users(limit: Int! = 10, page: Int! = 1, role: UserRole, search: String): PaginatedUserResponse!
+}
+
+type RoleCount {
+  count: Int!
+  role: String!
+}
+
+type StatusCount {
+  count: Int!
+  status: String!
+}
+
+type TechnicianCount {
+  count: Int!
+  technicianId: String!
+}
+
+input UpdateIncidentInput {
+  assignedToId: String
+  category: String
+  description: String
+  priority: IncidentPriority
+  title: String
+}
+
+input UpdateUserInput {
+  email: String
+  isActive: Boolean
+  name: String
+  password: String
+  role: UserRole = USER
+}
+
+type User {
+  createdAt: Date!
+  email: String!
+  id: ID!
+  isActive: Boolean!
+  name: String!
+  role: UserRole!
+  updatedAt: Date!
+}
+
+"""User roles in the system"""
+enum UserRole {
+  ADMIN
+  TECHNICIAN
+  USER
+}
+
+type UserStats {
+  byRole: [RoleCount!]!
+  total: Int!
+}

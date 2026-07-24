@@ -8,6 +8,7 @@ async function main() {
 
   await seedPermissions();
   await seedRoles();
+  await seedCatalogs();
 
   const hashedPassword = await bcrypt.hash('Admin123.', 12);
   const userPassword = await bcrypt.hash('User123.', 12);
@@ -204,6 +205,117 @@ async function seedRoles() {
   }
 
   console.log('3 system roles seeded with permissions');
+}
+
+async function seedCatalogs() {
+  const categories = [
+    { name: 'Hardware', description: 'Equipos y dispositivos', order: 0 },
+    { name: 'Software', description: 'Aplicaciones y sistemas', order: 1 },
+    { name: 'Redes', description: 'Conectividad y comunicaciones', order: 2 },
+    { name: 'Accesos', description: 'Cuentas y permisos', order: 3 },
+    { name: 'Seguridad', description: 'Incidentes de seguridad', order: 4 },
+    { name: 'Otros', description: 'Otras categorias', order: 5 },
+  ];
+
+  const createdCategories: Record<string, string> = {};
+  for (const cat of categories) {
+    const c = await prisma.category.upsert({
+      where: { name: cat.name },
+      update: {},
+      create: cat,
+    });
+    createdCategories[cat.name] = c.id;
+  }
+  console.log(`${categories.length} categories seeded`);
+
+  const priorities = [
+    { name: 'Baja', description: 'Sin urgencia', order: 0, responseTimeTarget: 1440, resolutionTimeTarget: 10080 },
+    { name: 'Media', description: 'Atencion normal', order: 1, responseTimeTarget: 480, resolutionTimeTarget: 4320 },
+    { name: 'Alta', description: 'Urgente', order: 2, responseTimeTarget: 120, resolutionTimeTarget: 1440 },
+    { name: 'Critica', description: 'Emergencia', order: 3, responseTimeTarget: 30, resolutionTimeTarget: 240 },
+  ];
+
+  for (const p of priorities) {
+    await prisma.priority.upsert({
+      where: { name: p.name },
+      update: {},
+      create: p,
+    });
+  }
+  console.log(`${priorities.length} priorities seeded`);
+
+  const statuses = [
+    { name: 'Nuevo', description: 'Incidencia recien creada', order: 0 },
+    { name: 'Asignado', description: 'Asignada a un tecnico', order: 1 },
+    { name: 'En Progreso', description: 'En proceso de resolucion', order: 2 },
+    { name: 'Esperando Usuario', description: 'Esperando respuesta del usuario', order: 3 },
+    { name: 'Resuelta', description: 'Solucion completada', order: 4 },
+    { name: 'Cerrada', description: 'Caso cerrado', order: 5 },
+    { name: 'Reabierta', description: 'Caso reabierto', order: 6 },
+    { name: 'Cancelada', description: 'Caso cancelado', order: 7 },
+    { name: 'Duplicada', description: 'Caso duplicado', order: 8 },
+  ];
+
+  const createdStatuses: Record<string, string> = {};
+  for (const s of statuses) {
+    const st = await prisma.status.upsert({
+      where: { name: s.name },
+      update: {},
+      create: s,
+    });
+    createdStatuses[s.name] = st.id;
+  }
+  console.log(`${statuses.length} statuses seeded`);
+
+  const transitions = [
+    { from: 'Nuevo', to: 'Asignado' },
+    { from: 'Nuevo', to: 'Cancelada' },
+    { from: 'Asignado', to: 'En Progreso' },
+    { from: 'Asignado', to: 'Cancelada' },
+    { from: 'En Progreso', to: 'Esperando Usuario' },
+    { from: 'En Progreso', to: 'Resuelta' },
+    { from: 'En Progreso', to: 'Cancelada' },
+    { from: 'Esperando Usuario', to: 'En Progreso' },
+    { from: 'Esperando Usuario', to: 'Resuelta' },
+    { from: 'Resuelta', to: 'Cerrada' },
+    { from: 'Resuelta', to: 'Reabierta' },
+    { from: 'Cerrada', to: 'Reabierta' },
+    { from: 'Reabierta', to: 'Asignado' },
+    { from: 'Reabierta', to: 'En Progreso' },
+  ];
+
+  let transitionCount = 0;
+  for (const t of transitions) {
+    const fromId = createdStatuses[t.from];
+    const toId = createdStatuses[t.to];
+    if (!fromId || !toId) continue;
+
+    await prisma.statusTransition.upsert({
+      where: { fromStatusId_toStatusId: { fromStatusId: fromId, toStatusId: toId } },
+      update: {},
+      create: { fromStatusId: fromId, toStatusId: toId },
+    });
+    transitionCount++;
+  }
+  console.log(`${transitionCount} status transitions seeded`);
+
+  const tags = [
+    { name: 'Urgente', color: '#ef4444' },
+    { name: 'Reiterativo', color: '#f97316' },
+    { name: 'Capacitacion', color: '#3b82f6' },
+    { name: 'Mantenimiento', color: '#22c55e' },
+    { name: 'Bug', color: '#a855f7' },
+    { name: 'Mejora', color: '#06b6d4' },
+  ];
+
+  for (const tag of tags) {
+    await prisma.tag.upsert({
+      where: { name: tag.name },
+      update: {},
+      create: tag,
+    });
+  }
+  console.log(`${tags.length} tags seeded`);
 }
 
 main()
