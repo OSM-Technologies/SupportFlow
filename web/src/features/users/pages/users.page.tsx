@@ -37,10 +37,11 @@ import {
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { Plus, Search, Pencil, Key } from 'lucide-react';
+import { Plus, Search, Pencil, Key, Shield } from 'lucide-react';
 import { format } from 'date-fns';
 import type { User } from '@/features/shared/types';
 import { ROLE_LABELS, ROLE_COLORS } from '@/features/shared/constants';
+import { UserOverridesDialog } from '@/features/users/components/user-overrides-dialog';
 
 const columnHelper = createColumnHelper<User>();
 
@@ -58,6 +59,7 @@ export function UsersPage() {
   const [updateUserMutate] = useUpdateUserMutation();
   const [changePasswordMutate] = useChangePasswordMutation();
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [overrideUser, setOverrideUser] = useState<User | null>(null);
   const [passwordTarget, setPasswordTarget] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState('');
 
@@ -116,6 +118,9 @@ export function UsersPage() {
             }}
           >
             <Key className="size-4" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => setOverrideUser(info.row.original)}>
+            <Shield className="size-4" />
           </Button>
         </div>
       ),
@@ -326,6 +331,7 @@ export function UsersPage() {
           </div>
         </DialogContent>
       </Dialog>
+      {overrideUser && <UserOverridesDialog user={overrideUser} open={!!overrideUser} onOpenChange={(v) => { if (!v) setOverrideUser(null); }} />}
     </div>
   );
 }
