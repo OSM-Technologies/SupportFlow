@@ -22,6 +22,21 @@ export class CreateIncidentInput {
   @IsEnum(IncidentPriority)
   @IsOptional()
   priority?: IncidentPriority;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  categoryId?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  subcategoryId?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  priorityId?: string;
 }
 
 @InputType()
@@ -52,6 +67,26 @@ export class UpdateIncidentInput {
   @IsString()
   @IsOptional()
   assignedToId?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  categoryId?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  subcategoryId?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  priorityId?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  statusId?: string;
 }
 
 @InputType()

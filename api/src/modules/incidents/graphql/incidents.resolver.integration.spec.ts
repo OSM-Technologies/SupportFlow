@@ -48,6 +48,9 @@ describe('IncidentsResolver (integration)', () => {
         updatedAt: new Date(),
       }),
     },
+    incidentEvent: {
+      create: jest.fn(),
+    },
     user: {
       findUnique: jest.fn().mockResolvedValue({
         id: 'user-1',

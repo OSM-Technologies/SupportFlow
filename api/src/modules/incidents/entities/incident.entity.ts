@@ -27,9 +27,27 @@ export class IncidentEntity {
   @Field({ nullable: true })
   assignedToId?: string;
 
+  @Field({ nullable: true })
+  categoryId?: string;
+
+  @Field({ nullable: true })
+  subcategoryId?: string;
+
+  @Field({ nullable: true })
+  priorityId?: string;
+
+  @Field({ nullable: true })
+  statusId?: string;
+
   @Field()
   createdAt: Date;
 
   @Field()
   updatedAt: Date;
+
+  @Field({ nullable: true })
+  resolvedAt?: Date;
+
+  @Field({ nullable: true })
+  closedAt?: Date;
 }
