@@ -1,121 +1,168 @@
-# SupportFlow — Frontend HTML, CSS y JavaScript
+# SupportFlow
 
-Frontend completo para una práctica de desarrollo backend. No utiliza React ni requiere instalar Node.js.
+Sistema de gestion de incidencias tecnologicas con roles (Admin, Tecnico, Usuario).
 
-## Características
+## Stack
 
-- Interfaz administrativa moderna inspirada en AdminLTE/CoreUI.
-- Inicio de sesión con roles.
-- Dashboard con más de 10 gráficas usando Chart.js.
-- Gestión de incidencias con CRUD local.
-- Búsqueda, filtros, ordenamiento y paginación.
-- Exportación CSV.
-- Reportes PDF corporativos con jsPDF.
-- Métricas de rendimiento de dos APIs.
-- Notificaciones simuladas en tiempo real.
-- Modo claro y oscuro.
-- Diseño responsivo.
-- Persistencia temporal mediante localStorage.
-- Archivos HTML, CSS y JavaScript separados.
+| Capa      | Tecnologia                                         |
+| --------- | -------------------------------------------------- |
+| Backend   | NestJS, GraphQL (Code First), Prisma ORM, MongoDB  |
+| Frontend  | React 19, Vite 8, TypeScript 6, shadcn/ui, Tailwind CSS v4 |
+| Auth      | JWT (Access + Refresh tokens), Passport             |
+| Estado    | TanStack Query, TanStack Router, TanStack Table     |
+| Contenedores | Docker + Docker Compose                         |
 
-## Abrir el proyecto
+## Arquitectura
 
-### Opción 1: Visual Studio Code
-
-1. Descomprime el archivo ZIP.
-2. Abre Visual Studio Code.
-3. Selecciona **Archivo > Abrir carpeta**.
-4. Abre la carpeta `supportflow-html-css-js`.
-5. Instala la extensión **Live Server**.
-6. Haz clic derecho sobre `index.html`.
-7. Selecciona **Open with Live Server**.
-
-### Opción 2: abrir directamente
-
-Puedes hacer doble clic en `index.html`. Sin embargo, se recomienda Live Server.
-
-## Credenciales
-
-Administrador:
-
-- Correo: `admin@supportflow.com`
-- Contraseña: `Admin123.`
-
-Usuario:
-
-- Correo: `usuario@supportflow.com`
-- Contraseña: `Usuario123.`
-
-## Estructura
-
-```text
-supportflow-html-css-js/
-├── index.html
-├── css/
-│   └── styles.css
-├── js/
-│   ├── data.js
-│   ├── charts.js
-│   ├── pdf.js
-│   └── app.js
-└── README.md
+```
+Superflow/
+  api/                  # Backend NestJS
+    src/
+      infrastructure/   # Modulos compartidos (Prisma, GraphQL, Config, Guards, Scalars)
+      modules/
+        auth/           # Autenticacion REST (login, refresh, logout, me)
+        users/          # CRUD de usuarios (GraphQL)
+        incidents/      # CRUD de incidencias y comentarios (GraphQL + DataLoaders)
+        dashboard/      # Metricas (GraphQL)
+        reports/        # Reportes PDF (REST)
+    prisma/
+      schema.prisma     # Schema MongoDB
+      seed.ts           # Datos de prueba
+  web/                  # Frontend React + Vite
+    src/
+      features/         # Feature-first: auth, dashboard, incidents, users, reports
+      components/       # Componentes compartidos y shadcn/ui
+      lib/              # Axios, GraphQL client, utils
+      routes/           # TanStack Router
+      stores/           # Auth store
 ```
 
-## Integración con backend
+## Requisitos
 
-Los datos actuales se almacenan en `localStorage`. Los alumnos deberán reemplazar las funciones de `js/data.js` por solicitudes `fetch()` hacia sus APIs.
+- Docker y Docker Compose
+- Node.js 22+ (solo para desarrollo local sin Docker)
 
-Ejemplo:
+## Inicio rapido con Docker
 
-```javascript
-async function getIncidents() {
-  const token = localStorage.getItem("token");
+### Desarrollo (hot-reload)
 
-  const response = await fetch("http://localhost:5000/api/incidencias", {
-    headers: {
-      Authorization: `Bearer ${token}`
-    }
-  });
+```bash
+docker compose -f docker-compose.dev.yml up -d --build
+docker compose -f docker-compose.dev.yml exec api npx tsx prisma/seed.ts
+```
 
-  if (!response.ok) {
-    throw new Error("No fue posible consultar las incidencias");
-  }
+- **API**: http://localhost:3000
+- **GraphQL Playground**: http://localhost:3000/graphql
+- **Web**: http://localhost:5173
+- **MongoDB**: localhost:27017
 
-  return response.json();
+### Produccion
+
+```bash
+JWT_ACCESS_SECRET=tu-secreto JWT_REFRESH_SECRET=otro-secreto \
+  docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml exec api npx tsx prisma/seed.ts
+```
+
+- **Web + API**: http://localhost (nginx en puerto 80 con proxy a /api y /graphql)
+
+## Desarrollo local sin Docker
+
+### API
+
+```bash
+cd api
+cp .env.example .env
+npm install
+npx prisma generate
+npm run start:dev
+npm run seed    # poblar base de datos
+```
+
+### Web
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Abre http://localhost:5173
+
+## Credenciales de prueba
+
+| Rol        | Email                       | Contrasena  |
+| ---------- | --------------------------- | ----------- |
+| Admin      | admin@supportflow.com       | Admin123.   |
+| Tecnico    | tecnico@supportflow.com     | Tech123.    |
+| Usuario    | usuario@supportflow.com     | User123.    |
+
+## API REST
+
+```
+POST /auth/login         # Iniciar sesion
+POST /auth/refresh       # Refrescar token
+POST /auth/logout        # Cerrar sesion
+GET  /auth/me            # Perfil del usuario autenticado
+GET  /reports/general/pdf
+GET  /reports/user/:userId/pdf
+GET  /reports/technician/:technicianId/pdf
+```
+
+Todas las rutas de reportes requieren JWT en `Authorization: Bearer <token>`.
+
+## API GraphQL
+
+```
+POST /graphql            # Queries y Mutations (requiere JWT)
+```
+
+Queries principales:
+
+```graphql
+query {
+  me { id name email role }
+  users(page: 1, limit: 10) { items { id name email role } total }
+  incidents(page: 1, limit: 10) { items { id title status priority createdBy { name } } total }
+  incident(id: "...") { id title description comments { content authorId } }
+  myIncidents { id title status }
+  technicians { id name }
+  dashboardMetrics { totalIncidents byStatus { status count } byPriority { priority count } }
 }
 ```
 
-APIs esperadas:
+Mutations:
 
-### API 1: autenticación y usuarios
-
-```text
-POST   /api/auth/login
-POST   /api/auth/registro
-GET    /api/usuarios/perfil
-GET    /api/usuarios
-PUT    /api/usuarios/:id
-DELETE /api/usuarios/:id
+```graphql
+mutation {
+  createIncident(input: { title: "...", description: "...", category: "..." }) { id }
+  updateIncident(id: "...", input: { status: IN_PROGRESS }) { id }
+  updateIncidentStatus(id: "...", status: RESOLVED) { id }
+  assignIncident(id: "...", technicianId: "...") { id }
+  addComment(input: { content: "...", incidentId: "..." }) { id }
+  createUser(input: { email: "...", password: "...", name: "...", role: TECHNICIAN }) { id }
+}
 ```
 
-### API 2: incidencias, métricas y reportes
+## Variables de entorno
 
-```text
-GET    /api/incidencias
-POST   /api/incidencias
-PUT    /api/incidencias/:id
-DELETE /api/incidencias/:id
-GET    /api/metricas/resumen
-GET    /api/metricas/rendimiento
-GET    /api/reportes/incidencias/pdf
-```
+Copiar `.env.example` a `.env` y ajustar:
 
-## Reiniciar los datos de prueba
+| Variable               | Descripcion                     | Default                          |
+| ---------------------- | ------------------------------- | -------------------------------- |
+| DATABASE_URL           | URL de conexion MongoDB         | mongodb://localhost:27017/supportflow |
+| JWT_ACCESS_SECRET      | Secreto para access token       | (requerido en prod)              |
+| JWT_REFRESH_SECRET     | Secreto para refresh token      | (requerido en prod)              |
+| JWT_ACCESS_EXPIRATION  | Duracion del access token       | 15m                              |
+| JWT_REFRESH_EXPIRATION | Duracion del refresh token      | 7d                               |
+| PORT                   | Puerto del servidor API         | 3000                             |
+| VITE_API_URL           | URL de la API para el frontend  | http://localhost:3000            |
 
-Abre las herramientas de desarrollador del navegador y ejecuta:
+## Estados y prioridades
 
-```javascript
-localStorage.clear();
-location.reload();
-```
-# SupportFlow
+| Estado       | Prioridad |
+| ------------ | --------- |
+| PENDING      | LOW       |
+| IN_PROGRESS  | MEDIUM    |
+| RESOLVED     | HIGH      |
+| CLOSED       | CRITICAL  |
