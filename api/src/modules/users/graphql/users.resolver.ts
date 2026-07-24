@@ -64,10 +64,10 @@ export class UsersResolver {
 
   @Mutation(() => UserEntity)
   changePassword(
+    @Args('id', { type: () => String }) id: string,
     @Args('input') input: ChangePasswordInput,
-    @CurrentUser() currentUser: { id: string },
   ) {
-    return this.usersService.changePassword(currentUser.id, input.currentPassword, input.newPassword);
+    return this.usersService.changePassword(id, input.newPassword);
   }
 
   @Mutation(() => UserEntity)

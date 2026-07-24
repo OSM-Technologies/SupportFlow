@@ -129,16 +129,15 @@ describe('UsersResolver (integration)', () => {
   });
 
   describe('changePassword', () => {
-    it('should update password for current user', async () => {
+    it('should update password for user', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
       mockPrisma.user.update.mockResolvedValue(mockUser);
 
-      const result = await resolver.changePassword(
-        { currentPassword: 'old', newPassword: 'newpassword' },
-        { id: 'user-1' },
+      await resolver.changePassword(
+        'user-1',
+        { newPassword: 'newpassword' },
       );
 
-      expect(result.id).toBe('user-1');
       expect(mockPrisma.user.update).toHaveBeenCalled();
     });
 
@@ -147,8 +146,8 @@ describe('UsersResolver (integration)', () => {
 
       await expect(
         resolver.changePassword(
-          { currentPassword: 'old', newPassword: 'newpass' },
-          { id: 'nonexistent' },
+          'nonexistent',
+          { newPassword: 'newpass' },
         ),
       ).rejects.toThrow(NotFoundException);
     });

@@ -101,9 +101,6 @@ export class UsersService {
     if (input.email !== undefined) data.email = input.email;
     if (input.role !== undefined) data.role = input.role;
     if (input.isActive !== undefined) data.isActive = input.isActive;
-    if (input.password) {
-      data.password = await bcrypt.hash(input.password, 12);
-    }
 
     const updated = await this.prisma.user.update({
       where: { id },
@@ -113,7 +110,7 @@ export class UsersService {
     return this.mapUser(updated);
   }
 
-  async changePassword(id: string, currentPassword: string, newPassword: string) {
+  async changePassword(id: string, newPassword: string) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException('User not found');

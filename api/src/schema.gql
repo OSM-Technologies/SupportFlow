@@ -8,7 +8,6 @@ type CategoryCount {
 }
 
 input ChangePasswordInput {
-  currentPassword: String!
   newPassword: String!
 }
 
@@ -132,7 +131,7 @@ type MonthCount {
 type Mutation {
   addComment(input: CreateCommentInput!): Comment!
   assignIncident(id: String!, technicianId: String!): Incident!
-  changePassword(input: ChangePasswordInput!): User!
+  changePassword(id: String!, input: ChangePasswordInput!): User!
   createIncident(input: CreateIncidentInput!): Incident!
   createUser(input: CreateUserInput!): User!
   removeIncident(id: String!): Incident!
@@ -206,8 +205,7 @@ input UpdateUserInput {
   email: String
   isActive: Boolean
   name: String
-  password: String
-  role: UserRole = USER
+  role: UserRole
 }
 
 type User {

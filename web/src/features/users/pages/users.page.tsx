@@ -6,7 +6,7 @@ import {
   flexRender,
   type PaginationState,
 } from '@tanstack/react-table';
-import { useUsers, useCreateUser, useUpdateUser } from '@/features/users/api/users.api';
+import { useUsers, useCreateUser, useUpdateUser, useChangePassword } from '@/features/users/api/users.api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -35,7 +35,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { Plus, Search, Pencil } from 'lucide-react';
+import { Plus, Search, Pencil, Key } from 'lucide-react';
 import { format } from 'date-fns';
 import type { User } from '@/features/shared/types';
 import { ROLE_LABELS, ROLE_COLORS } from '@/features/shared/constants';
@@ -58,6 +58,10 @@ export function UsersPage() {
   );
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
+  const changePassword = useChangePassword();
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [passwordTarget, setPasswordTarget] = useState<User | null>(null);
+  const [newPassword, setNewPassword] = useState('');
 
   const columns = [
     columnHelper.accessor('name', { header: 'Nombre', cell: (info) => info.getValue() }),
@@ -106,6 +110,17 @@ export function UsersPage() {
           >
             <Pencil className="size-4" />
           </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              setPasswordTarget(info.row.original);
+              setNewPassword('');
+              setPasswordDialogOpen(true);
+            }}
+          >
+            <Key className="size-4" />
+          </Button>
         </div>
       ),
     }),
@@ -123,13 +138,21 @@ export function UsersPage() {
 
   const handleSave = async () => {
     if (editingUser) {
-      await updateUser.mutateAsync({ id: editingUser.id, input: form });
+      const { password: _p, ...rest } = form;
+      await updateUser.mutateAsync({ id: editingUser.id, input: rest });
     } else {
       await createUser.mutateAsync(form);
     }
     setDialogOpen(false);
     setEditingUser(null);
     setForm({ name: '', email: '', password: '', role: 'USER' });
+  };
+
+  const handlePasswordChange = async () => {
+    if (!passwordTarget || !newPassword) return;
+    await changePassword.mutateAsync({ id: passwordTarget.id, newPassword });
+    setPasswordDialogOpen(false);
+    setPasswordTarget(null);
   };
 
   const openCreate = () => {
@@ -291,6 +314,32 @@ export function UsersPage() {
           </div>
         </>
       )}
+
+      <Dialog open={passwordDialogOpen} onOpenChange={setPasswordDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cambiar Contrasena</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <p className="text-sm text-muted-foreground">
+              Usuario: {passwordTarget?.name} ({passwordTarget?.email})
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="newPassword">Nueva contrasena</Label>
+              <Input
+                id="newPassword"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimo 6 caracteres"
+              />
+            </div>
+            <Button className="w-full" onClick={handlePasswordChange} disabled={changePassword.isPending}>
+              {changePassword.isPending ? 'Cambiando...' : 'Cambiar Contrasena'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

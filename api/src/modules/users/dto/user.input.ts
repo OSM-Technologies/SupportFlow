@@ -25,7 +25,23 @@ export class CreateUserInput {
 }
 
 @InputType()
-export class UpdateUserInput extends PartialType(CreateUserInput) {
+export class UpdateUserInput {
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  email?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @MinLength(2)
+  @IsOptional()
+  name?: string;
+
+  @Field(() => UserRole, { nullable: true })
+  @IsEnum(UserRole)
+  @IsOptional()
+  role?: UserRole;
+
   @Field({ nullable: true })
   @IsBoolean()
   @IsOptional()
@@ -34,11 +50,6 @@ export class UpdateUserInput extends PartialType(CreateUserInput) {
 
 @InputType()
 export class ChangePasswordInput {
-  @Field()
-  @IsString()
-  @MinLength(6)
-  currentPassword: string;
-
   @Field()
   @IsString()
   @MinLength(6)

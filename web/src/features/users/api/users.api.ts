@@ -29,6 +29,12 @@ const REMOVE_USER = `
   }
 `;
 
+const CHANGE_PASSWORD = `
+  mutation ChangePassword($id: String!, $input: ChangePasswordInput!) {
+    changePassword(id: $id, input: $input) { id }
+  }
+`;
+
 export function useUsers(page: number, limit: number, role?: string, search?: string) {
   return useQuery({
     queryKey: ['users', { page, limit, role, search }],
@@ -68,6 +74,20 @@ export function useRemoveUser() {
   return useMutation({
     mutationFn: (id: string) =>
       gqlRequest<{ removeUser: User }>(REMOVE_USER, { id }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+    },
+  });
+}
+
+export function useChangePassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, newPassword }: { id: string; newPassword: string }) =>
+      gqlRequest<{ changePassword: User }>(CHANGE_PASSWORD, {
+        id,
+        input: { newPassword },
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
     },

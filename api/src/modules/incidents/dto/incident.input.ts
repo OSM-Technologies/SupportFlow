@@ -92,6 +92,7 @@ export class UpdateIncidentInput {
 @InputType()
 export class IncidentFilterInput {
   @Field(() => IncidentPriority, { nullable: true })
+  @IsEnum(IncidentPriority)
   @IsOptional()
   priority?: IncidentPriority;
 
@@ -124,9 +125,11 @@ export class IncidentFilterInput {
 @InputType()
 export class IncidentSortInput {
   @Field({ defaultValue: 'createdAt' })
+  @IsString()
   field: string;
 
   @Field({ defaultValue: 'desc' })
+  @IsString()
   direction: string;
 }
 
