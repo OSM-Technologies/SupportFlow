@@ -1,3 +1,6 @@
+import { useMemo } from 'react';
+import { useQuery } from '@apollo/client/react';
+import { gql } from '@apollo/client';
 import { useDashboardMetrics } from '@/features/dashboard/api/dashboard.api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -6,7 +9,8 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
 } from 'recharts';
 import { AlertCircle } from 'lucide-react';
-import { CHART_COLORS, STATUS_LABELS, PRIORITY_LABELS } from '@/features/shared/constants';
+
+const CHART_PALETTE = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4', '#ec4899', '#84cc16', '#f97316'];
 
 const GLASS_CARD = 'rounded-2xl border border-white/20 bg-white/70 backdrop-blur-lg shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.01] dark:bg-gray-900/60 dark:border-gray-700/30';
 const INNER_GLASS = 'rounded-xl border border-white/10 bg-white/40 backdrop-blur-sm p-3 dark:bg-gray-800/30 dark:border-gray-700/20';
@@ -19,7 +23,17 @@ function formatMonth(month: string): string {
 
 export function DashboardPage() {
   const { data: metricsData, loading: isLoading } = useDashboardMetrics();
-  const metrics = (metricsData as { dashboardMetrics?: { totalIncidents: number;     byStatus: Array<{ statusId: string; count: number }>; byPriority: Array<{ priorityId: string; count: number }>; byCategory: Array<{ categoryId: string; count: number }>; byTechnician: Array<{ technicianId: string; count: number }>; byMonth: Array<{ month: string; count: number }>; userStats: { total: number; byRole: Array<{ role: string; count: number }> }; resolutionRate: number; avgResolutionDays: number } })?.dashboardMetrics;
+  const metrics = (metricsData as { dashboardMetrics?: { totalIncidents: number; byStatus: Array<{ statusId: string; count: number }>; byPriority: Array<{ priorityId: string; count: number }>; byCategory: Array<{ categoryId: string; count: number }>; byTechnician: Array<{ technicianId: string; count: number }>; byMonth: Array<{ month: string; count: number }>; userStats: { total: number; byRole: Array<{ role: string; count: number }> }; resolutionRate: number; avgResolutionDays: number } })?.dashboardMetrics;
+
+  const { data: stData } = useQuery(gql`query { catalogStatuses { id name } }`, { fetchPolicy: 'cache-and-network' });
+  const { data: prData } = useQuery(gql`query { catalogPriorities { id name } }`, { fetchPolicy: 'cache-and-network' });
+  const { data: catData } = useQuery(gql`query { catalogCategories { id name } }`, { fetchPolicy: 'cache-and-network' });
+  const statuses = (stData as { catalogStatuses?: Array<{ id: string; name: string }> })?.catalogStatuses ?? [];
+  const priorities = (prData as { catalogPriorities?: Array<{ id: string; name: string }> })?.catalogPriorities ?? [];
+  const cats = (catData as { catalogCategories?: Array<{ id: string; name: string }> })?.catalogCategories ?? [];
+  const statusMap = useMemo(() => { const m: Record<string, string> = {}; statuses.forEach(s => { m[s.id] = s.name }); return m; }, [statuses]);
+  const priorityMap = useMemo(() => { const m: Record<string, string> = {}; priorities.forEach(p => { m[p.id] = p.name }); return m; }, [priorities]);
+  const catMap = useMemo(() => { const m: Record<string, string> = {}; cats.forEach(c => { m[c.id] = c.name }); return m; }, [cats]);
 
   if (isLoading) {
     return (
@@ -55,26 +69,26 @@ export function DashboardPage() {
     );
   }
 
-  const pendingCount = metrics.byStatus.find((s) => s.statusId === 'PENDING')?.count ?? 0;
-  const inProgressCount = metrics.byStatus.find((s) => s.statusId === 'IN_PROGRESS')?.count ?? 0;
-  const resolvedCount = metrics.byStatus.find((s) => s.statusId === 'RESOLVED')?.count ?? 0;
-  const closedCount = metrics.byStatus.find((s) => s.statusId === 'CLOSED')?.count ?? 0;
-  const criticalCount = metrics.byPriority.find((p) => p.priorityId === 'CRITICAL')?.count ?? 0;
+  const pendingCount = metrics.byStatus.find((s) => statusMap[s.statusId] === 'Nuevo' || statusMap[s.statusId] === 'Asignado')?.count ?? 0;
+  const inProgressCount = metrics.byStatus.find((s) => statusMap[s.statusId] === 'En Progreso')?.count ?? 0;
+  const resolvedCount = metrics.byStatus.find((s) => statusMap[s.statusId] === 'Resuelta')?.count ?? 0;
+  const closedCount = metrics.byStatus.find((s) => statusMap[s.statusId] === 'Cerrada')?.count ?? 0;
+  const criticalCount = metrics.byPriority.reduce((sum, p) => sum + (priorityMap[p.priorityId] === 'Critica' ? p.count : 0), 0);
 
-  const statusData = metrics.byStatus.map((s) => ({
-    name: STATUS_LABELS[s.statusId] ?? s.statusId,
+  const statusData = metrics.byStatus.map((s, i) => ({
+    name: statusMap[s.statusId] ?? s.statusId,
     value: s.count,
-    color: CHART_COLORS[s.statusId as keyof typeof CHART_COLORS] ?? '#9ca3af',
+    color: CHART_PALETTE[i % CHART_PALETTE.length],
   }));
 
-  const priorityData = metrics.byPriority.map((p) => ({
-    name: PRIORITY_LABELS[p.priorityId] ?? p.priorityId,
+  const priorityData = metrics.byPriority.map((p, i) => ({
+    name: priorityMap[p.priorityId] ?? p.priorityId,
     value: p.count,
-    color: CHART_COLORS[p.priorityId as keyof typeof CHART_COLORS] ?? '#facc15',
+    color: CHART_PALETTE[i % CHART_PALETTE.length],
   }));
 
   const categoryData = metrics.byCategory.map((c) => ({
-    name: c.categoryId,
+    name: catMap[c.categoryId] ?? c.categoryId,
     count: c.count,
   }));
 
