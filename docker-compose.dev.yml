@@ -33,25 +33,6 @@ services:
       "
     restart: "no"
 
-  garage:
-    image: dxflrs/garage:v1.0.1
-    container_name: supportflow-garage-dev
-    ports:
-      - "3900:3900"
-      - "3901:3901"
-      - "3902:3902"
-    volumes:
-      - garage-meta-dev:/var/lib/garage/meta
-      - garage-data-dev:/var/lib/garage/data
-      - ./docker/garage/garage.toml:/etc/garage.toml:ro
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "/garage", "status"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 5s
-
   api:
     build:
       context: ./api
@@ -60,6 +41,7 @@ services:
       - "3000:3000"
     volumes:
       - ./api/src:/app/src
+      - storage-data-dev:/data/storage
     environment:
       DATABASE_URL: mongodb://mongodb:27017/supportflow
       JWT_ACCESS_SECRET: super-secret-access-key-change-in-production
@@ -67,16 +49,9 @@ services:
       JWT_ACCESS_EXPIRATION: 15m
       JWT_REFRESH_EXPIRATION: 7d
       PORT: 3000
-      STORAGE_ENDPOINT: http://garage:3900
-      STORAGE_REGION: garage
-      STORAGE_ACCESS_KEY: s3-access-key-dev
-      STORAGE_SECRET_KEY: s3-secret-key-dev
-      STORAGE_BUCKET: supportflow-attachments
-      STORAGE_ADMIN_TOKEN: garage-admin-token-dev
+      STORAGE_ENDPOINT: /data/storage
     depends_on:
       mongodb:
-        condition: service_healthy
-      garage:
         condition: service_healthy
 
   web:
@@ -96,5 +71,4 @@ services:
 
 volumes:
   mongo-data-dev:
-  garage-meta-dev:
-  garage-data-dev:
+  storage-data-dev:

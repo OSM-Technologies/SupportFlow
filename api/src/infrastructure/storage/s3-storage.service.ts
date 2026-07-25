@@ -9,8 +9,8 @@ import {
   CreateBucketCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { StorageService } from './storage.interface';
 import type { StorageConfig } from '../config/storage.config';
+import type { StorageService } from './storage.interface';
 
 @Injectable()
 export class S3StorageService implements StorageService, OnModuleInit {
@@ -34,114 +34,114 @@ export class S3StorageService implements StorageService, OnModuleInit {
     const endpoint = cfg?.endpoint ?? 'http://localhost:3900';
     this.adminEndpoint = endpoint.replace('3900', '3902');
 
-    this.client = new S3Client({
-      endpoint,
-      region: cfg?.region ?? 'garage',
-      credentials: {
-        accessKeyId: this.accessKey,
-        secretAccessKey: this.secretKey,
-      },
-      forcePathStyle: true,
-    });
-
-    this.logger.log(`Storage client initialized (endpoint: ${endpoint}, bucket: ${this.bucket})`);
-
     if (this.adminToken) {
-      await this.bootstrapGarage();
+      const credentials = await this.bootstrapGarage();
+      const keyId = credentials?.accessKeyId ?? this.accessKey;
+      const secret = credentials?.secretAccessKey ?? this.secretKey;
+
+      this.client = new S3Client({
+        endpoint,
+        region: cfg?.region ?? 'garage',
+        credentials: { accessKeyId: keyId, secretAccessKey: secret },
+        forcePathStyle: true,
+      });
+
+      this.logger.log(`Storage client initialized (endpoint: ${endpoint}, bucket: ${this.bucket})`);
+    } else {
+      this.client = new S3Client({
+        endpoint,
+        region: cfg?.region ?? 'garage',
+        credentials: { accessKeyId: this.accessKey, secretAccessKey: this.secretKey },
+        forcePathStyle: true,
+      });
+
+      this.logger.log(`Storage client initialized (endpoint: ${endpoint}, bucket: ${this.bucket})`);
     }
   }
 
-  private async bootstrapGarage() {
-    const adminApi = (path: string) =>
-      fetch(`${this.adminEndpoint}${path}`, {
-        method: path.startsWith('/check') ? 'GET' : 'GET',
-        headers: { Authorization: `Bearer ${this.adminToken}` },
-      });
+  private async bootstrapGarage(): Promise<{ accessKeyId: string; secretAccessKey: string } | null> {
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${this.adminToken}`,
+    };
 
     try {
-      const layoutRes = await fetch(`${this.adminEndpoint}/layout`, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${this.adminToken}` },
-      });
+      const statusRes = await fetch(`${this.adminEndpoint}/v1/status`, { headers });
+      const status = await statusRes.json() as { node?: string };
+      const nodeId = status.node ?? 'garage';
+
+      const layoutRes = await fetch(`${this.adminEndpoint}/v1/layout`, { headers });
       const layout = await layoutRes.json();
 
-      if (layout.version === 0) {
+      if ((layout as { version: number }).version === 0) {
         this.logger.log('Bootstrapping Garage layout...');
-        const nodeId = (layout as { nodeRoles?: Record<string, unknown> })?.nodeRoles
-          ? Object.keys((layout as { nodeRoles: Record<string, unknown> }).nodeRoles)[0]
-          : 'garage';
 
-        const assignRes = await fetch(`${this.adminEndpoint}/layout`, {
+        await fetch(`${this.adminEndpoint}/v1/layout`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${this.adminToken}`,
-          },
-          body: JSON.stringify({
-            node: nodeId,
-            zone: 'dc1',
-            capacity: 1,
-            tags: ['garage'],
-          }),
+          headers,
+          body: JSON.stringify([{ id: nodeId, zone: 'dc1', capacity: 1000000000, tags: ['garage'] }]),
         });
-        await assignRes.text();
 
-        const applyRes = await fetch(`${this.adminEndpoint}/layout/apply`, {
+        await fetch(`${this.adminEndpoint}/v1/layout/apply`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${this.adminToken}`,
-          },
+          headers,
           body: JSON.stringify({ version: 1 }),
         });
-        await applyRes.text();
-        await new Promise((r) => setTimeout(r, 2000));
-        this.logger.log('Garage layout configured');
+
+        this.logger.log('Garage layout configured. Waiting for ring to form...');
+        await new Promise((r) => setTimeout(r, 5000));
       }
     } catch (err) {
       this.logger.warn(`Garage layout bootstrap skipped: ${(err as Error).message}`);
     }
 
-    try {
-      await this.client.send(new CreateBucketCommand({ Bucket: this.bucket }));
-      this.logger.log(`Bucket '${this.bucket}' created`);
-    } catch {
-      this.logger.log(`Bucket '${this.bucket}' already exists or creation deferred`);
-    }
+    let credentials: { accessKeyId: string; secretAccessKey: string } | null = null;
 
     try {
-      await fetch(`${this.adminEndpoint}/key?id=${encodeURIComponent(this.accessKey)}`, {
+      const keyRes = await fetch(`${this.adminEndpoint}/v1/key`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.adminToken}`,
-        },
+        headers,
         body: JSON.stringify({ name: this.accessKey }),
       });
-      await fetch(`${this.adminEndpoint}/key?id=${encodeURIComponent(this.accessKey)}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.adminToken}`,
-        },
-        body: JSON.stringify({ name: this.accessKey, secretKey: this.secretKey }),
+      const keyData = await keyRes.json() as { accessKeyId?: string; secretAccessKey?: string };
+
+      credentials = {
+        accessKeyId: keyData.accessKeyId ?? this.accessKey,
+        secretAccessKey: keyData.secretAccessKey ?? this.secretKey,
+      };
+
+      this.logger.log('Garage access keys configured');
+
+      const tempClient = new S3Client({
+        endpoint: this.adminEndpoint.replace('3902', '3900'),
+        region: 'garage',
+        credentials,
+        forcePathStyle: true,
       });
-      await fetch(`${this.adminEndpoint}/bucket/allow`, {
+
+      try {
+        await tempClient.send(new CreateBucketCommand({ Bucket: this.bucket }));
+        this.logger.log(`Bucket '${this.bucket}' created`);
+      } catch {
+        this.logger.log(`Bucket '${this.bucket}' already exists or creation deferred`);
+      }
+
+      await fetch(`${this.adminEndpoint}/v1/bucket/allow`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.adminToken}`,
-        },
+        headers,
         body: JSON.stringify({
-          bucket: this.bucket,
-          accessKeyId: this.accessKey,
+          bucketId: this.bucket,
+          accessKeyId: credentials.accessKeyId,
           permissions: { read: true, write: true },
         }),
       });
-      this.logger.log('Garage access keys created');
+
+      this.logger.log('Garage bucket permissions set');
     } catch (err) {
       this.logger.warn(`Garage key creation skipped: ${(err as Error).message}`);
     }
+
+    return credentials;
   }
 
   async upload(buffer: Buffer, key: string, mimeType: string): Promise<{ key: string }> {

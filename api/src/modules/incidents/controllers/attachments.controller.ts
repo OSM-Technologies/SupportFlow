@@ -7,7 +7,9 @@ import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response, Request } from 'express';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
-import { S3StorageService } from '../../../infrastructure/storage/s3-storage.service';
+import type { StorageService } from '../../../infrastructure/storage/storage.interface';
+import { STORAGE_SERVICE } from '../../../infrastructure/storage/storage.interface';
+import { Inject } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 
 const ALLOWED_MIMES = [
@@ -26,7 +28,7 @@ export class AttachmentsController {
   private readonly logger = new Logger(AttachmentsController.name);
   constructor(
     private readonly prisma: PrismaService,
-    private readonly storage: S3StorageService,
+    @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
   ) {}
 
   @Post(':incidentId/attachments')
