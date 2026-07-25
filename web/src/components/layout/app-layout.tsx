@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { useAuth } from '@/stores/auth';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -150,6 +150,9 @@ export function AppLayout({ children }: AppLayoutProps) {
           <DropdownMenu>
             <DropdownMenuTrigger className="flex cursor-pointer items-center gap-2 rounded-md p-1 hover:bg-accent focus-visible:outline-none">
               <Avatar className="size-8">
+                {user?.avatarStorageKey && (
+                  <AvatarImage src={`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000'}/users/${user.id}/avatar`} alt={user.name} />
+                )}
                 <AvatarFallback className="text-xs">{initials}</AvatarFallback>
               </Avatar>
               <div className="hidden text-left sm:block">
@@ -162,9 +165,17 @@ export function AppLayout({ children }: AppLayoutProps) {
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="font-normal">
-                  <div className="flex flex-col gap-0.5">
-                    <p className="text-sm font-medium">{user?.name}</p>
-                    <p className="text-xs text-muted-foreground">{user?.email}</p>
+                  <div className="flex items-center gap-3">
+                    <Avatar className="size-10">
+                      {user?.avatarStorageKey && (
+                        <AvatarImage src={`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000'}/users/${user.id}/avatar`} alt={user.name} />
+                      )}
+                      <AvatarFallback>{initials}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex flex-col gap-0.5">
+                      <p className="text-sm font-medium">{user?.name}</p>
+                      <p className="text-xs text-muted-foreground">{user?.email}</p>
+                    </div>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />

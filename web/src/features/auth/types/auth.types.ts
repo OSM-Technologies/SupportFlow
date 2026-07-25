@@ -3,7 +3,9 @@ export interface User {
   email: string;
   name: string;
   role: 'ADMIN' | 'TECHNICIAN' | 'USER';
+  roleId: string;
   isActive: boolean;
+  avatarStorageKey?: string | null;
   createdAt: string;
 }
 

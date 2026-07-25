@@ -40,6 +40,7 @@ import { Switch } from '@/components/ui/switch';
 import { Plus, Search, Pencil, Key, Shield, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { format } from 'date-fns';
 import type { User } from '@/features/shared/types';
 import { ROLE_LABELS, ROLE_COLORS } from '@/features/shared/constants';
@@ -72,6 +73,22 @@ export function UsersPage() {
   const roles = (rolesData as { roles?: Array<{ id: string; name: string; description: string }> })?.roles ?? [];
 
   const columns = [
+    columnHelper.display({
+      id: 'avatar',
+      header: '',
+      cell: (info) => {
+        const avatarKey = info.row.original.avatarStorageKey;
+        const initials = info.row.original.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) ?? '?';
+        return (
+          <Avatar className="size-8">
+            {avatarKey && (
+              <AvatarImage src={`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000'}/users/${info.row.original.id}/avatar`} alt={info.row.original.name} />
+            )}
+            <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+          </Avatar>
+        );
+      },
+    }),
     columnHelper.accessor('name', { header: 'Nombre', cell: (info) => info.getValue() }),
     columnHelper.accessor('email', { header: 'Correo', cell: (info) => info.getValue() }),
     columnHelper.accessor('role', {
@@ -304,7 +321,7 @@ export function UsersPage() {
               <TableBody>
                 {table.getRowModel().rows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                    <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
                       No se encontraron usuarios
                     </TableCell>
                   </TableRow>

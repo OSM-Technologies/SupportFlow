@@ -8,7 +8,6 @@ import { STORAGE_SERVICE } from '../../../infrastructure/storage/storage.interfa
 import { createHash } from 'crypto';
 
 @Controller('users')
-@UseGuards(AuthGuard('jwt'))
 export class AvatarController {
   private readonly logger = new Logger(AvatarController.name);
   constructor(
@@ -17,6 +16,7 @@ export class AvatarController {
   ) {}
 
   @Post('avatar')
+  @UseGuards(AuthGuard('jwt'))
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
   async upload(
     @UploadedFile() file: any,
