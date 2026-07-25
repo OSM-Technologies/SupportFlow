@@ -8,6 +8,7 @@ export class UserEntity {
   @Field() role: string;
   @Field() roleId: string;
   @Field() isActive: boolean;
+  @Field({ nullable: true }) avatarStorageKey?: string;
   @Field() createdAt: Date;
   @Field() updatedAt: Date;
 }

@@ -12,7 +12,8 @@ export interface DashboardMetrics {
 
 export interface User {
   id: string; email: string; name: string; role: string; roleId: string;
-  isActive: boolean; createdAt: string; updatedAt: string;
+  isActive: boolean; avatarStorageKey?: string | null;
+  createdAt: string; updatedAt: string;
 }
 
 export interface Incident {
