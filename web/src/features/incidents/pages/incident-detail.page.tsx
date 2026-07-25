@@ -159,7 +159,7 @@ export function IncidentDetailPage() {
                       </div>
                       <button
                         type="button"
-                        className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-primary hover:underline"
+                        className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-primary hover:underline disabled:opacity-50"
                         onClick={() => handleViewAttachment(att.id)}
                       >Ver</button>
                     </div>

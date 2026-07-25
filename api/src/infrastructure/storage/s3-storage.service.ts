@@ -108,6 +108,40 @@ export class S3StorageService implements StorageService, OnModuleInit {
     } catch {
       this.logger.log(`Bucket '${this.bucket}' already exists or creation deferred`);
     }
+
+    try {
+      await fetch(`${this.adminEndpoint}/key?id=${encodeURIComponent(this.accessKey)}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.adminToken}`,
+        },
+        body: JSON.stringify({ name: this.accessKey }),
+      });
+      await fetch(`${this.adminEndpoint}/key?id=${encodeURIComponent(this.accessKey)}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.adminToken}`,
+        },
+        body: JSON.stringify({ name: this.accessKey, secretKey: this.secretKey }),
+      });
+      await fetch(`${this.adminEndpoint}/bucket/allow`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.adminToken}`,
+        },
+        body: JSON.stringify({
+          bucket: this.bucket,
+          accessKeyId: this.accessKey,
+          permissions: { read: true, write: true },
+        }),
+      });
+      this.logger.log('Garage access keys created');
+    } catch (err) {
+      this.logger.warn(`Garage key creation skipped: ${(err as Error).message}`);
+    }
   }
 
   async upload(buffer: Buffer, key: string, mimeType: string): Promise<{ key: string }> {
