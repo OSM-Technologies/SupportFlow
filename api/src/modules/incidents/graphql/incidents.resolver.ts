@@ -125,11 +125,13 @@ export class IncidentsResolver {
   }
 
   @Mutation(() => CommentEntity)
-  addComment(
+  async addComment(
     @Args('input') input: CreateCommentInput,
     @CurrentUser() user: CurrentUserType,
   ) {
-    return this.incidentsService.addComment(input, user.id);
+    const comment = await this.incidentsService.addComment(input, user.id);
+    this.commentsLoader.batch.clear(input.incidentId);
+    return comment;
   }
 
   @ResolveField('createdBy', () => UserEntity)
