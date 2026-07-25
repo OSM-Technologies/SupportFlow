@@ -12,6 +12,10 @@ async function bootstrap() {
     credentials: true,
   });
 
+  const rawBodyBuffer = (req: any, _res: any, buf: Buffer) => {
+    if (buf?.length) req.rawBody = buf;
+  };
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -30,5 +34,6 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
   logger.log(`Application running on http://localhost:${port}`);
   logger.log(`GraphQL playground: http://localhost:${port}/graphql`);
+  logger.log(`GraphQL WebSocket subscriptions: ws://localhost:${port}/graphql`);
 }
 bootstrap();
