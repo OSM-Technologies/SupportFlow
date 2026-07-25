@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/u
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { ArrowLeft, Send, Paperclip } from 'lucide-react';
+import { ArrowLeft, Send, Paperclip, Download, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { useMutation } from '@apollo/client/react';
@@ -19,6 +19,7 @@ import api from '@/lib/axios';
 import type { Incident } from '@/features/shared/types';
 import { StarRating } from '@/components/ui/star-rating';
 interface EventInfo { id: string; type: string; actorId: string; metadata?: Record<string, unknown>; createdAt: string; }
+interface AttachmentPreview { url: string; name: string; mimeType: string; }
 
 export function IncidentDetailPage() {
   const { incidentId } = useParams({ from: '/app/incidents/$incidentId' });
@@ -35,8 +36,9 @@ export function IncidentDetailPage() {
   const [comment, setComment] = useState('');
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<AttachmentPreview | null>(null);
 
-  const handleViewAttachment = async (attId: string) => {
+  const handleViewAttachment = async (attId: string, name: string, mimeType: string) => {
     const token = localStorage.getItem('accessToken');
     const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
     try {
@@ -46,7 +48,7 @@ export function IncidentDetailPage() {
       if (!res.ok) { toast.error('No se pudo abrir el archivo'); return; }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
-      window.open(url, '_blank');
+      setPreview({ url, name, mimeType });
     } catch { toast.error('Error al abrir archivo'); }
   };
 
@@ -161,7 +163,7 @@ export function IncidentDetailPage() {
                       <button
                         type="button"
                         className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-primary hover:underline disabled:opacity-50"
-                        onClick={() => handleViewAttachment(att.id)}
+                        onClick={() => handleViewAttachment(att.id, att.originalName, att.mimeType)}
                       >Ver</button>
                     </div>
                   ))}
@@ -187,6 +189,43 @@ export function IncidentDetailPage() {
           </Card>
         </div>
       </div>
+
+      {preview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" role="dialog" aria-modal="true" onClick={() => setPreview(null)} onKeyDown={(e) => e.key === 'Escape' && setPreview(null)}>
+          <div className="relative mx-4 max-h-[90vh] max-w-[90vw] overflow-auto rounded-lg bg-background p-1 shadow-xl" role="document" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b px-4 py-2">
+              <span className="text-sm font-medium truncate">{preview.name}</span>
+              <div className="flex gap-1">
+                <a href={preview.url} download={preview.name}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-muted"
+                  title="Descargar">
+                  <Download className="size-4" />
+                </a>
+                <button type="button"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-muted"
+                  onClick={() => setPreview(null)}>
+                  <X className="size-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex items-center justify-center p-4">
+              {preview.mimeType.startsWith('image/') ? (
+                <img src={preview.url} alt={preview.name} className="max-h-[75vh] max-w-full object-contain" />
+              ) : preview.mimeType === 'application/pdf' ? (
+                <iframe src={preview.url} title={preview.name} className="h-[80vh] w-[85vw]" />
+              ) : (
+                <div className="flex flex-col items-center gap-4 py-12 text-muted-foreground">
+                  <p className="text-sm">No se puede previsualizar este tipo de archivo</p>
+                  <a href={preview.url} download={preview.name}
+                    className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90">
+                    <Download className="size-4" /> Descargar archivo
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

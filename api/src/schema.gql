@@ -89,6 +89,7 @@ input CreateIncidentInput {
 }
 
 input CreateUserInput {
+  avatarStorageKey: String
   email: String!
   name: String!
   password: String!
@@ -381,6 +382,7 @@ input UpdateIncidentInput {
 }
 
 input UpdateUserInput {
+  avatarStorageKey: String
   email: String
   isActive: Boolean
   name: String

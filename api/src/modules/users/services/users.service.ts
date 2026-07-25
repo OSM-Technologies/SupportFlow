@@ -47,7 +47,7 @@ export class UsersService {
     if (existing) throw new ConflictException('Email already exists');
     const hashedPassword = await bcrypt.hash(input.password, 12);
     const user = await this.prisma.user.create({
-      data: { email: input.email, password: hashedPassword, name: input.name, roleId: input.roleId },
+      data: { email: input.email, password: hashedPassword, name: input.name, roleId: input.roleId, avatarStorageKey: input.avatarStorageKey ?? null },
       include: { roleRel: true },
     });
     return this.mapUser(user);
@@ -64,6 +64,7 @@ export class UsersService {
     if (input.email !== undefined) data.email = input.email;
     if (input.roleId !== undefined) data.roleId = input.roleId;
     if (input.isActive !== undefined) data.isActive = input.isActive;
+    if (input.avatarStorageKey !== undefined) data.avatarStorageKey = input.avatarStorageKey;
 
     const updated = await this.prisma.user.update({ where: { id }, data, include: { roleRel: true } });
     return this.mapUser(updated);
