@@ -11,8 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/u
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { ArrowLeft, Send, Paperclip, FileIcon } from 'lucide-react';
-import { Attachment, AttachmentGroup, AttachmentMedia, AttachmentContent, AttachmentTitle, AttachmentDescription, AttachmentActions, AttachmentAction } from '@/components/ui/attachment';
+import { ArrowLeft, Send, Paperclip } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
@@ -129,25 +128,23 @@ export function IncidentDetailPage() {
           <Card><CardHeader><CardTitle className="text-lg">Archivos</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               {incident.attachments && incident.attachments.length > 0 && (
-                <AttachmentGroup>
-                  {incident.attachments.map((att: { id: string; originalName: string; mimeType: string; sizeBytes: number; createdAt: string; storageKey: string }) => {
-                    const isImage = att.mimeType.startsWith('image/');
-                    return (
-                      <Attachment key={att.id} size="sm" orientation={isImage ? 'vertical' : 'horizontal'}>
-                        <AttachmentMedia variant={isImage ? 'image' : 'icon'}>
-                          {isImage ? <img src={`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/incidents/${incidentId}/attachments/${att.id}`} alt={att.originalName} /> : <FileIcon className="size-3" />}
-                        </AttachmentMedia>
-                        <AttachmentContent>
-                          <AttachmentTitle>{att.originalName}</AttachmentTitle>
-                          <AttachmentDescription>{(att.sizeBytes / 1024).toFixed(1)} KB · {format(new Date(att.createdAt), 'dd/MM')}</AttachmentDescription>
-                        </AttachmentContent>
-                        <AttachmentActions>
-                          <AttachmentAction aria-label={`Descargar ${att.originalName}`} onClick={() => window.open(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/incidents/${incidentId}/attachments/${att.id}`, '_blank')}><Paperclip className="size-3" /></AttachmentAction>
-                        </AttachmentActions>
-                      </Attachment>
-                    );
-                  })}
-                </AttachmentGroup>
+                <div className="space-y-2">
+                  {incident.attachments.map((att: { id: string; originalName: string; mimeType: string; sizeBytes: number; createdAt: string; storageKey: string }) => (
+                    <div key={att.id} className="flex items-center justify-between rounded border p-2">
+                      <div>
+                        <p className="text-sm font-medium">{att.originalName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {att.mimeType} · {(att.sizeBytes / 1024).toFixed(1)} KB · {format(new Date(att.createdAt), 'dd/MM/yyyy HH:mm')}
+                        </p>
+                      </div>
+                      <a
+                        href={`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/incidents/${incidentId}/attachments/${att.id}`}
+                        target="_blank" rel="noreferrer"
+                        className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-primary hover:underline"
+                      >Descargar</a>
+                    </div>
+                  ))}
+                </div>
               )}
               <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileUpload} />
               <Button variant="outline" className="w-full gap-2" disabled={uploading} onClick={() => fileInputRef.current?.click()}><Paperclip className="size-4" />{uploading ? 'Subiendo...' : 'Adjuntar archivo'}</Button>

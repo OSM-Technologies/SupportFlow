@@ -4,8 +4,8 @@ import { gql } from '@apollo/client';
 const DASHBOARD_QUERY = gql`
   query DashboardMetrics {
     dashboardMetrics {
-      totalIncidents byStatus { status count } byPriority { priority count }
-      byCategory { category count } byTechnician { technicianId count }
+      totalIncidents byStatus { statusId count } byPriority { priorityId count }
+      byCategory { categoryId count } byTechnician { technicianId count }
       byMonth { month count } userStats { total byRole { role count } }
       resolutionRate avgResolutionDays
     }

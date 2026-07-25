@@ -14,8 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Plus, Search, ArrowUpDown, Eye, Paperclip, X, FileIcon } from 'lucide-react';
-import { Attachment, AttachmentGroup, AttachmentMedia, AttachmentContent, AttachmentTitle, AttachmentDescription, AttachmentActions, AttachmentAction } from '@/components/ui/attachment';
+import { Plus, Search, ArrowUpDown, Eye, Paperclip, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
@@ -117,25 +116,14 @@ export function IncidentsPage() {
                   </Select>
                 </div>
               </div>
-               <div className="space-y-2">
+              <div className="space-y-2">
                 <Label>Archivos adjuntos</Label>
                 <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileSelect} />
                 <Button type="button" variant="outline" className="w-full gap-2" onClick={() => fileInputRef.current?.click()}><Paperclip className="size-4" />Seleccionar archivos</Button>
                 {selectedFiles.length > 0 && (
-                  <AttachmentGroup>
-                    {selectedFiles.map((f, i) => (
-                      <Attachment key={`${f.name}-${i}`} size="sm">
-                        <AttachmentMedia variant="icon"><FileIcon className="size-3" /></AttachmentMedia>
-                        <AttachmentContent>
-                          <AttachmentTitle>{f.name}</AttachmentTitle>
-                          <AttachmentDescription>{(f.size / 1024).toFixed(1)} KB</AttachmentDescription>
-                        </AttachmentContent>
-                        <AttachmentActions>
-                          <AttachmentAction aria-label={`Quitar ${f.name}`} onClick={() => removeFile(i)}><X className="size-3" /></AttachmentAction>
-                        </AttachmentActions>
-                      </Attachment>
-                    ))}
-                  </AttachmentGroup>
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {selectedFiles.map((f, i) => (<Badge key={i} variant="secondary" className="gap-1 pr-1">{f.name}<button type="button" onClick={() => removeFile(i)}><X className="size-3" /></button></Badge>))}
+                  </div>
                 )}
               </div>
               <Button className="w-full" onClick={handleCreate} disabled={isCreating}>{isCreating ? 'Creando...' : 'Crear Incidencia'}</Button>
