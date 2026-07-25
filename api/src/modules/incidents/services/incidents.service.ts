@@ -203,6 +203,13 @@ export class IncidentsService {
     return this.prisma.incidentEvent.findMany({ where: { incidentId }, orderBy: { createdAt: 'asc' } });
   }
 
+  async getAttachments(incidentId: string) {
+    return this.prisma.incidentAttachment.findMany({
+      where: { incidentId, deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   private async recordEvent(incidentId: string, type: string, actorId: string, metadata: Record<string, unknown>) {
     await this.prisma.incidentEvent.create({
       data: {

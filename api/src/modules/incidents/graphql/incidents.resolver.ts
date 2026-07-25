@@ -12,6 +12,7 @@ import { IncidentsService } from '../services/incidents.service';
 import { IncidentEntity } from '../entities/incident.entity';
 import { CommentEntity } from '../entities/comment.entity';
 import { IncidentEventEntity } from '../entities/incident-event.entity';
+import { IncidentAttachmentEntity } from '../entities/incident-attachment.entity';
 import {
   CreateIncidentInput,
   UpdateIncidentInput,
@@ -145,6 +146,11 @@ export class IncidentsResolver {
   @ResolveField('comments', () => [CommentEntity])
   getComments(@Parent() incident: IncidentEntity): Promise<CommentDTO[]> {
     return this.commentsLoader.batch.load(incident.id);
+  }
+
+  @ResolveField('attachments', () => [IncidentAttachmentEntity])
+  getAttachments(@Parent() incident: IncidentEntity) {
+    return this.incidentsService.getAttachments(incident.id);
   }
 
   @Query(() => [IncidentEventEntity], { name: 'incidentEvents' })

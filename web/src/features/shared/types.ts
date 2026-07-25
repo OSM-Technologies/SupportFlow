@@ -20,7 +20,13 @@ export interface Incident {
   categoryId: string; priorityId: string; statusId: string;
   createdById: string; assignedToId?: string | null;
   createdBy?: User; assignedTo?: User | null; comments?: Comment[];
+  attachments?: Attachment[];
   createdAt: string; updatedAt: string;
+}
+
+export interface Attachment {
+  id: string; originalName: string; mimeType: string;
+  sizeBytes: number; createdAt: string; storageKey: string;
 }
 
 export interface Comment {

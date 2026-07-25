@@ -105,6 +105,7 @@ scalar Date
 type Incident {
   assignedTo: User
   assignedToId: String
+  attachments: [IncidentAttachment!]!
   categoryId: String!
   closedAt: Date
   comments: [Comment!]!
@@ -119,6 +120,16 @@ type Incident {
   subcategoryId: String
   title: String!
   updatedAt: Date!
+}
+
+type IncidentAttachment {
+  createdAt: Date!
+  id: ID!
+  incidentId: String!
+  mimeType: String!
+  originalName: String!
+  sizeBytes: Int!
+  storageKey: String!
 }
 
 type IncidentEvent {
@@ -288,10 +299,36 @@ type StatusCount {
   statusId: String!
 }
 
+type SubComment {
+  authorId: String!
+  content: String!
+  id: ID!
+  incidentId: String!
+}
+
+type SubIncidentUpdate {
+  id: ID!
+  statusId: String!
+}
+
+type SubNotification {
+  id: ID!
+  message: String!
+  read: Boolean!
+  title: String!
+  type: String!
+}
+
 input SubcatInput {
   categoryId: String!
   description: String
   name: String!
+}
+
+type Subscription {
+  commentAdded: SubComment!
+  incidentUpdated: SubIncidentUpdate!
+  notificationReceived: SubNotification!
 }
 
 type TechnicianCount {

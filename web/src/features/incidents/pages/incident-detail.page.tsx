@@ -46,7 +46,7 @@ export function IncidentDetailPage() {
   if (!incident) return null;
 
   const handleAddComment = async () => { if (!comment.trim()) return; await addCommentMutate({ variables: { input: { content: comment, incidentId } } }); setComment(''); };
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (!file) return; setUploading(true); try { const fd = new FormData(); fd.append('file', file); await api.post(`/incidents/${incidentId}/attachments`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }); toast.success('Archivo subido'); } catch { toast.error('Error al subir archivo'); } finally { setUploading(false); } };
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (!file) return; setUploading(true); try { const fd = new FormData(); fd.append('file', file); await api.post(`/incidents/${incidentId}/attachments`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }); toast.success('Archivo subido'); window.location.reload(); } catch { toast.error('Error al subir archivo'); } finally { setUploading(false); } };
 
   const eventLabel: Record<string, string> = { CREATED: 'Creada', STATUS_CHANGED: 'Cambio de estado', ASSIGNED: 'Asignada', UNASSIGNED: 'Desasignada', COMMENT_ADDED: 'Comentario', RESOLVED: 'Resuelta', CLOSED: 'Cerrada', REOPENED: 'Reabierta', PRIORITY_CHANGED: 'Cambio de prioridad' };
 
@@ -127,6 +127,25 @@ export function IncidentDetailPage() {
 
           <Card><CardHeader><CardTitle className="text-lg">Archivos</CardTitle></CardHeader>
             <CardContent className="space-y-3">
+              {incident.attachments && incident.attachments.length > 0 && (
+                <div className="space-y-2">
+                  {incident.attachments.map((att: { id: string; originalName: string; mimeType: string; sizeBytes: number; createdAt: string; storageKey: string }) => (
+                    <div key={att.id} className="flex items-center justify-between rounded border p-2">
+                      <div>
+                        <p className="text-sm font-medium">{att.originalName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {att.mimeType} · {(att.sizeBytes / 1024).toFixed(1)} KB · {format(new Date(att.createdAt), 'dd/MM/yyyy HH:mm')}
+                        </p>
+                      </div>
+                      <a
+                        href={`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/incidents/${incidentId}/attachments/${att.id}`}
+                        target="_blank" rel="noreferrer"
+                        className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-primary hover:underline"
+                      >Descargar</a>
+                    </div>
+                  ))}
+                </div>
+              )}
               <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileUpload} />
               <Button variant="outline" className="w-full gap-2" disabled={uploading} onClick={() => fileInputRef.current?.click()}><Paperclip className="size-4" />{uploading ? 'Subiendo...' : 'Adjuntar archivo'}</Button>
               <p className="text-xs text-muted-foreground">Imagenes, PDFs, logs (max 10MB)</p>
