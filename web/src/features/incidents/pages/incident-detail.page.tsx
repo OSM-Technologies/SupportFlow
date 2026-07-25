@@ -16,6 +16,7 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
 import type { Incident } from '@/features/shared/types';
+import { StarRating } from '@/components/ui/star-rating';
 interface EventInfo { id: string; type: string; actorId: string; metadata?: Record<string, unknown>; createdAt: string; }
 
 export function IncidentDetailPage() {
@@ -149,6 +150,13 @@ export function IncidentDetailPage() {
               <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileUpload} />
               <Button variant="outline" className="w-full gap-2" disabled={uploading} onClick={() => fileInputRef.current?.click()}><Paperclip className="size-4" />{uploading ? 'Subiendo...' : 'Adjuntar archivo'}</Button>
               <p className="text-xs text-muted-foreground">Imagenes, PDFs, logs (max 10MB)</p>
+            </CardContent>
+          </Card>
+
+          <Card><CardHeader><CardTitle className="text-lg">Satisfaccion</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">Califica la resolucion de esta incidencia</p>
+              <StarRating rating={0} onRate={(r) => toast.success(`Calificacion ${r} de 5 registrada`)} />
             </CardContent>
           </Card>
         </div>
