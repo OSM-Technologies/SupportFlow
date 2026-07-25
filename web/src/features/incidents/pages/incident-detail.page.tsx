@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { gql } from '@apollo/client';
 import { useParams, useNavigate } from '@tanstack/react-router';
@@ -28,10 +28,29 @@ export function IncidentDetailPage() {
   const [addCommentMutate, { loading: commentLoading }] = useAddCommentMutation();
   const { data: eventsData } = useIncidentEvents(incidentId);
   const [submitFeedback] = useMutation(gql`mutation SubmitFeedback($incidentId: String!, $rating: Int!, $comment: String) { submitFeedback(incidentId: $incidentId, rating: $rating, comment: $comment) { id rating } }`);
+  const { data: fbData } = useQuery(gql`query IncidentFeedback($incidentId: String!) { incidentFeedback(incidentId: $incidentId) { id rating } }`, { variables: { incidentId }, skip: !incidentId, fetchPolicy: 'cache-and-network' });
+  const feedback = (fbData as any)?.incidentFeedback;
   const [feedbackRating, setFeedbackRating] = useState(0);
+  useEffect(() => { if (feedback?.length > 0) setFeedbackRating(feedback[0].rating); }, [feedback]);
   const [comment, setComment] = useState('');
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleViewAttachment = async (attId: string) => {
+    const token = localStorage.getItem('accessToken');
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+    try {
+      const res = await fetch(`${apiUrl}/incidents/${incidentId}/attachments/${attId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        redirect: 'follow',
+      });
+      if (res.redirected) window.open(res.url, '_blank');
+      else if (res.ok) {
+        const blob = await res.blob();
+        window.open(URL.createObjectURL(blob), '_blank');
+      }
+    } catch { toast.error('Error al abrir archivo'); }
+  };
 
   const incident = (data as { incident?: Incident })?.incident;
   const events = (eventsData as { incidentEvents?: EventInfo[] })?.incidentEvents ?? [];
@@ -141,11 +160,11 @@ export function IncidentDetailPage() {
                           {att.mimeType} · {(att.sizeBytes / 1024).toFixed(1)} KB · {format(new Date(att.createdAt), 'dd/MM/yyyy HH:mm')}
                         </p>
                       </div>
-                      <a
-                        href={`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/incidents/${incidentId}/attachments/${att.id}`}
-                        target="_blank" rel="noreferrer"
+                      <button
+                        type="button"
                         className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-primary hover:underline"
-                      >Descargar</a>
+                        onClick={() => handleViewAttachment(att.id)}
+                      >Ver</button>
                     </div>
                   ))}
                 </div>
