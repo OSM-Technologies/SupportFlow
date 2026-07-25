@@ -2,6 +2,14 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type ActivityType {
+  actorId: String!
+  createdAt: Date!
+  id: ID!
+  incidentId: String!
+  type: String!
+}
+
 input CatInput {
   categoryId: String
   color: String
@@ -102,6 +110,15 @@ type DashboardMetrics {
 """Date custom scalar type"""
 scalar Date
 
+type FeedbackType {
+  comment: String
+  createdAt: Date!
+  id: ID!
+  incidentId: String!
+  rating: Int!
+  userId: String!
+}
+
 type Incident {
   assignedTo: User
   assignedToId: String
@@ -184,6 +201,7 @@ type Mutation {
   removeIncident(id: String!): Incident!
   removeOverride(id: String!): Boolean!
   removeUser(id: String!): User!
+  submitFeedback(comment: String, incidentId: String!, rating: Int!): FeedbackType!
   updateCategory(id: String!, input: CatInput!): CatalogCategory!
   updateIncident(id: String!, input: UpdateIncidentInput!): Incident!
   updateIncidentStatus(id: String!, status: String!): Incident!
@@ -261,18 +279,29 @@ type Query {
   dashboardMetrics: DashboardMetrics!
   incident(id: String!): Incident!
   incidentEvents(incidentId: String!): [IncidentEvent!]!
+  incidentFeedback(incidentId: String!): [FeedbackType!]!
   incidents(filter: IncidentFilterInput, limit: Int! = 10, page: Int! = 1, sort: IncidentSortInput): PaginatedIncidentResponse!
   me: User!
   myIncidents(limit: Int! = 10, page: Int! = 1, status: String): [Incident!]!
   myNotifications: [Notification!]!
   permissions: [PermissionInfo!]!
+  recentActivity(limit: Int): [ActivityType!]!
+  resolutionByStatus: [ResolutionByStatus!]!
   roles: [RoleInfo!]!
+  satisfactionMetrics: SatisfactionType!
   technicians: [User!]!
   unreadNotificationCount: Int!
   user(id: String!): User!
   userEffectivePermissions(userId: String!): [PermissionInfo!]!
   userOverrides(userId: String!): [OverrideInfo!]!
   users(limit: Int! = 10, page: Int! = 1, role: UserRole, search: String): PaginatedUserResponse!
+  workloadBreakdown: [WorkloadItem!]!
+}
+
+type ResolutionByStatus {
+  avgDays: Float!
+  count: Int!
+  statusId: String!
 }
 
 type RoleCount {
@@ -292,6 +321,11 @@ input RoleInput {
   description: String
   name: String!
   permissionIds: [String!]!
+}
+
+type SatisfactionType {
+  average: Float!
+  total: Int!
 }
 
 type StatusCount {
@@ -354,6 +388,7 @@ input UpdateUserInput {
 }
 
 type User {
+  avatarStorageKey: String
   createdAt: Date!
   email: String!
   id: ID!
@@ -374,4 +409,14 @@ enum UserRole {
 type UserStats {
   byRole: [RoleCount!]!
   total: Int!
+}
+
+type WorkloadItem {
+  byStatus: [WorkloadStatusCount!]!
+  technicianId: String!
+}
+
+type WorkloadStatusCount {
+  count: Int!
+  statusId: String!
 }
