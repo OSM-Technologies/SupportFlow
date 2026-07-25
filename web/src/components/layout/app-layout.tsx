@@ -60,7 +60,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     .slice(0, 2) ?? 'U';
 
   const { data: notifData } = useQuery(gql`query UnreadCount { unreadNotificationCount }`, {
-    pollInterval: 30000,
+    pollInterval: 5000,
     skip: !user,
   });
   const unreadCount = (notifData as { unreadNotificationCount?: number })?.unreadNotificationCount;
