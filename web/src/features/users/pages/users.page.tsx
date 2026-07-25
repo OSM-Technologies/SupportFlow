@@ -40,7 +40,7 @@ import { Switch } from '@/components/ui/switch';
 import { Plus, Search, Pencil, Key, Shield, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { format } from 'date-fns';
 import type { User } from '@/features/shared/types';
 import { ROLE_LABELS, ROLE_COLORS } from '@/features/shared/constants';
@@ -57,6 +57,7 @@ export function UsersPage() {
   const [form, setForm] = useState<{ name: string; email: string; password: string; roleId: string; avatarStorageKey?: string }>({ name: '', email: '', password: '', roleId: '' });
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const avatarRef = useRef<HTMLInputElement>(null);
 
   const { data: usersData, loading: isLoading } = useUsersQuery(pagination.pageIndex + 1, pagination.pageSize, roleFilter !== 'all' ? roleFilter : undefined, search || undefined);
@@ -79,13 +80,18 @@ export function UsersPage() {
       cell: (info) => {
         const avatarKey = info.row.original.avatarStorageKey;
         const initials = info.row.original.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) ?? '?';
+        const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
         return (
-          <Avatar className="size-8">
-            {avatarKey && (
-              <AvatarImage src={`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000'}/users/${info.row.original.id}/avatar`} alt={info.row.original.name} />
+          <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
+            {avatarKey ? (
+              <img src={`${apiUrl}/users/${info.row.original.id}/avatar`}
+                alt={info.row.original.name}
+                className="size-full object-cover"
+              />
+            ) : (
+              <span className="text-xs text-muted-foreground">{initials}</span>
             )}
-            <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-          </Avatar>
+          </div>
         );
       },
     }),
@@ -126,6 +132,7 @@ export function UsersPage() {
               setEditingUser(info.row.original);
               setForm({ name: info.row.original.name, email: info.row.original.email, password: '', roleId: info.row.original.roleId, avatarStorageKey: info.row.original.avatarStorageKey ?? '' });
               setAvatarPreview(null);
+              setAvatarFile(null);
               setDialogOpen(true);
             }}
           >
@@ -163,11 +170,22 @@ export function UsersPage() {
   const handleSave = async () => {
     if (editingUser) {
       const { password: _p, ...rest } = form;
+      if (avatarFile) {
+        const key = await uploadAvatar(avatarFile, editingUser.id);
+        if (key) rest.avatarStorageKey = key;
+      }
       await updateUserMutate({ variables: { id: editingUser.id, input: rest } });
     } else {
-      await createUserMutate({ variables: { input: { name: form.name, email: form.email, password: form.password, roleId: form.roleId, avatarStorageKey: form.avatarStorageKey ?? undefined } } });
+      const result = await createUserMutate({ variables: { input: { name: form.name, email: form.email, password: form.password, roleId: form.roleId } } });
+      const newUserId = (result.data as { createUser?: { id: string } })?.createUser?.id;
+      if (newUserId && avatarFile) {
+        const key = await uploadAvatar(avatarFile, newUserId);
+        if (key) {
+          await updateUserMutate({ variables: { id: newUserId, input: { avatarStorageKey: key } } });
+        }
+      }
     }
-    setDialogOpen(false); setEditingUser(null); setForm({ name: '', email: '', password: '', roleId: '' }); setAvatarPreview(null);
+    setDialogOpen(false); setEditingUser(null); setForm({ name: '', email: '', password: '', roleId: '' }); setAvatarPreview(null); setAvatarFile(null);
   };
   const handlePasswordChange = async () => {
     if (!passwordTarget || !newPassword) return;
@@ -179,24 +197,33 @@ export function UsersPage() {
     setEditingUser(null);
     setForm({ name: '', email: '', password: '', roleId: '' });
     setAvatarPreview(null);
+    setAvatarFile(null);
     setDialogOpen(true);
   };
 
-  const handleAvatarSelect = async (e: ChangeEvent<HTMLInputElement>, targetUserId: string) => {
+  const handleAvatarSelect = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) { toast.error('Solo imagenes permitidas'); return; }
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
+  };
+
+  const uploadAvatar = async (file: File, userId: string): Promise<string | null> => {
     setAvatarUploading(true);
     try {
       const fd = new FormData();
       fd.append('file', file);
-      fd.append('userId', targetUserId);
+      fd.append('userId', userId);
       const res = await api.post('/users/avatar', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
       const key = (res.data as { avatarStorageKey: string }).avatarStorageKey;
-      setAvatarPreview(URL.createObjectURL(file));
-      setForm(prev => ({ ...prev, avatarStorageKey: key }));
-    } catch { toast.error('Error al subir imagen'); }
-    finally { setAvatarUploading(false); }
+      return key;
+    } catch {
+      toast.error('Error al subir imagen de perfil');
+      return null;
+    } finally {
+      setAvatarUploading(false);
+    }
   };
 
   return (
@@ -240,7 +267,6 @@ export function UsersPage() {
                   <SelectContent>{roles.map(r => (<SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>))}</SelectContent>
                 </Select>
               </div>
-              {editingUser && (
               <div className="space-y-2">
                 <Label>Foto de perfil (opcional)</Label>
                 <div className="flex items-center gap-4">
@@ -252,7 +278,7 @@ export function UsersPage() {
                     )}
                   </div>
                   <div className="flex-1">
-                    <input ref={avatarRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleAvatarSelect(e, editingUser?.id ?? '')} />
+                    <input ref={avatarRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarSelect} />
                     <Button type="button" variant="outline" size="sm" disabled={avatarUploading}
                       onClick={() => avatarRef.current?.click()}>
                       {avatarUploading ? 'Subiendo...' : 'Seleccionar imagen'}
@@ -261,7 +287,6 @@ export function UsersPage() {
                   </div>
                 </div>
               </div>
-              )}
               <Button className="w-full" onClick={handleSave}>
                 {editingUser ? 'Guardar Cambios' : 'Crear Usuario'}
               </Button>

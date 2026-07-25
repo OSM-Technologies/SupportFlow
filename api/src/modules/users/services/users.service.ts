@@ -115,12 +115,13 @@ export class UsersService {
     };
   }
 
-  private mapUser(user: { id: string; email: string; name: string; isActive: boolean; createdAt: Date; updatedAt: Date; roleId: string; roleRel?: { id: string; name: string; description: string } | null }) {
+  private mapUser(user: { id: string; email: string; name: string; isActive: boolean; createdAt: Date; updatedAt: Date; roleId: string; avatarStorageKey?: string | null; roleRel?: { id: string; name: string; description: string } | null }) {
     return {
       id: user.id, email: user.email, name: user.name,
       role: user.roleRel?.name ?? 'USER',
       roleId: user.roleId,
       isActive: user.isActive, createdAt: user.createdAt, updatedAt: user.updatedAt,
+      avatarStorageKey: user.avatarStorageKey,
     };
   }
 }

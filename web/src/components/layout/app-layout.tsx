@@ -2,7 +2,6 @@ import { type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { useAuth } from '@/stores/auth';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -149,12 +148,19 @@ export function AppLayout({ children }: AppLayoutProps) {
 
           <DropdownMenu>
             <DropdownMenuTrigger className="flex cursor-pointer items-center gap-2 rounded-md p-1 hover:bg-accent focus-visible:outline-none">
-              <Avatar className="size-8">
-                {user?.avatarStorageKey && (
-                  <AvatarImage src={`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000'}/users/${user.id}/avatar`} alt={user.name} />
+              <div className="relative flex size-8 shrink-0 overflow-hidden rounded-full">
+                {user?.avatarStorageKey ? (
+                  <img
+                    src={`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000'}/users/${user.id}/avatar`}
+                    alt={user.name}
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <div className="flex size-full items-center justify-center bg-muted text-xs text-muted-foreground">
+                    {initials}
+                  </div>
                 )}
-                <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-              </Avatar>
+              </div>
               <div className="hidden text-left sm:block">
                 <p className="text-sm font-medium">{user?.name}</p>
                 <p className="text-xs text-muted-foreground">
@@ -166,12 +172,19 @@ export function AppLayout({ children }: AppLayoutProps) {
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex items-center gap-3">
-                    <Avatar className="size-10">
-                      {user?.avatarStorageKey && (
-                        <AvatarImage src={`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000'}/users/${user.id}/avatar`} alt={user.name} />
+                    <div className="relative flex size-10 shrink-0 overflow-hidden rounded-full">
+                      {user?.avatarStorageKey ? (
+                        <img
+                          src={`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000'}/users/${user.id}/avatar`}
+                          alt={user.name}
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex size-full items-center justify-center bg-muted text-sm text-muted-foreground">
+                          {initials}
+                        </div>
                       )}
-                      <AvatarFallback>{initials}</AvatarFallback>
-                    </Avatar>
+                    </div>
                     <div className="flex flex-col gap-0.5">
                       <p className="text-sm font-medium">{user?.name}</p>
                       <p className="text-xs text-muted-foreground">{user?.email}</p>
