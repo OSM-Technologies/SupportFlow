@@ -69,7 +69,9 @@ export function UserOverridesDialog({ user, open, onOpenChange }: { user: User; 
           <div className="space-y-2">
             <Label>Permiso</Label>
             <Select value={form.permissionId} onValueChange={(v) => setForm({ ...form, permissionId: v ?? '' })}>
-              <SelectTrigger><SelectValue placeholder="Seleccionar permiso..." /></SelectTrigger>
+              <SelectTrigger>
+                {form.permissionId ? <span>{permissions.find(p => p.id === form.permissionId)?.key ?? form.permissionId}</span> : <SelectValue placeholder="Seleccionar permiso..." />}
+              </SelectTrigger>
               <SelectContent>
                 {permissions.map(p => (<SelectItem key={p.id} value={p.id}>{p.key} — {p.description}</SelectItem>))}
               </SelectContent>

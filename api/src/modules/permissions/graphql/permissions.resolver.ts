@@ -27,8 +27,8 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
   @Field() @IsString() permissionId: string;
   @Field() @IsString() @IsEnum(['ALLOW', 'DENY']) effect: string;
   @Field({ nullable: true }) @IsString() @IsOptional() reason?: string;
-  @Field({ nullable: true }) startsAt?: Date;
-  @Field({ nullable: true }) expiresAt?: Date;
+  @Field({ nullable: true }) @IsOptional() startsAt?: Date;
+  @Field({ nullable: true }) @IsOptional() expiresAt?: Date;
   @Field(() => Int, { nullable: true }) @IsInt() @IsOptional() maxUses?: number;
 }
 
