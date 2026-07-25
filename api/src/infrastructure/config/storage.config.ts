@@ -18,6 +18,10 @@ class StorageConfigEnv {
 
   @IsString()
   STORAGE_BUCKET: string;
+
+  @IsString()
+  @IsOptional()
+  STORAGE_ADMIN_TOKEN?: string;
 }
 
 export const storageConfig = registerAs('storage', () => {
@@ -27,6 +31,7 @@ export const storageConfig = registerAs('storage', () => {
     STORAGE_ACCESS_KEY: process.env.STORAGE_ACCESS_KEY ?? 's3-access-key-dev',
     STORAGE_SECRET_KEY: process.env.STORAGE_SECRET_KEY ?? 's3-secret-key-dev',
     STORAGE_BUCKET: process.env.STORAGE_BUCKET ?? 'supportflow-attachments',
+    STORAGE_ADMIN_TOKEN: process.env.STORAGE_ADMIN_TOKEN ?? '',
   });
 
   return {
@@ -35,6 +40,7 @@ export const storageConfig = registerAs('storage', () => {
     accessKey: env.STORAGE_ACCESS_KEY,
     secretKey: env.STORAGE_SECRET_KEY,
     bucket: env.STORAGE_BUCKET,
+    adminToken: env.STORAGE_ADMIN_TOKEN ?? '',
   };
 });
 

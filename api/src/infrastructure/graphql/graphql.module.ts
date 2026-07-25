@@ -14,6 +14,14 @@ import { depthLimitValidator } from './validators/depth-limit.validator';
       sortSchema: true,
       playground: true,
       introspection: true,
+      subscriptions: {
+        'graphql-ws': {
+          path: '/graphql',
+          onConnect: (_ctx: any) => {
+            // Allow all connections; auth handled at resolver level
+          },
+        },
+      },
       context: ({ req, res }: { req: Request; res: Response }) => ({
         req,
         res,

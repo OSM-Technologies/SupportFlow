@@ -10,6 +10,12 @@ async function main() {
   await seedRoles();
   await seedCatalogs();
 
+  const adminRole = await prisma.role.findUnique({ where: { name: 'ADMIN' } });
+  const techRole = await prisma.role.findUnique({ where: { name: 'TECHNICIAN' } });
+  const userRole = await prisma.role.findUnique({ where: { name: 'USER' } });
+
+  if (!adminRole || !techRole || !userRole) throw new Error('Roles not found — run seedRoles first');
+
   const hashedPassword = await bcrypt.hash('Admin123.', 12);
   const userPassword = await bcrypt.hash('User123.', 12);
   const techPassword = await bcrypt.hash('Tech123.', 12);
@@ -21,7 +27,7 @@ async function main() {
       email: 'admin@supportflow.com',
       password: hashedPassword,
       name: 'Administrador',
-      role: 'ADMIN',
+      roleId: adminRole.id,
       isActive: true,
     },
   });
@@ -34,7 +40,7 @@ async function main() {
       email: 'tecnico@supportflow.com',
       password: techPassword,
       name: 'Carlos Técnico',
-      role: 'TECHNICIAN',
+      roleId: techRole.id,
       isActive: true,
     },
   });
@@ -47,7 +53,7 @@ async function main() {
       email: 'usuario@supportflow.com',
       password: userPassword,
       name: 'María Usuario',
-      role: 'USER',
+      roleId: userRole.id,
       isActive: true,
     },
   });
@@ -59,7 +65,15 @@ async function main() {
     return;
   }
 
-  const categories = ['Hardware', 'Software', 'Redes', 'Correo', 'Impresora'];
+  const categoriesList = await prisma.category.findMany();
+  const prioritiesList = await prisma.priority.findMany();
+  const statusesList = await prisma.status.findMany();
+
+  if (categoriesList.length === 0 || prioritiesList.length === 0 || statusesList.length === 0) {
+    console.log('Catalogs missing, skipping incident seed. Run seedCatalogs first.');
+    return;
+  }
+
   const descriptions = [
     'El equipo no enciende después de la actualización del sistema operativo.',
     'No puedo acceder al sistema de facturación, muestra error 500.',
@@ -76,8 +90,9 @@ async function main() {
   const sampleIncidents = [];
 
   for (let i = 0; i < 15; i++) {
-    const statuses = ['PENDING', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
-    const priorities = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+    const statusIdx = i % statusesList.length;
+    const priorityIdx = i % prioritiesList.length;
+    const categoryIdx = i % categoriesList.length;
     const daysAgo = Math.floor(Math.random() * 60);
     const createdAt = new Date(Date.now() - daysAgo * 86400000);
 
@@ -85,9 +100,9 @@ async function main() {
       data: {
         title: `Incidencia #${i + 1}: ${descriptions[i % descriptions.length]}`,
         description: descriptions[i % descriptions.length],
-        category: categories[i % categories.length],
-        priority: priorities[i % priorities.length] as 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL',
-        status: statuses[i % statuses.length] as 'PENDING' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED',
+        categoryId: categoriesList[categoryIdx].id,
+        priorityId: prioritiesList[priorityIdx].id,
+        statusId: statusesList[statusIdx].id,
         createdById: i % 3 === 0 ? user.id : i % 3 === 1 ? admin.id : user.id,
         assignedToId: i % 2 === 0 ? technician.id : admin.id,
         createdAt,

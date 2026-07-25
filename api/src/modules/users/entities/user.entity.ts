@@ -1,26 +1,14 @@
-import { ObjectType, Field, ID, registerEnumType } from '@nestjs/graphql';
-import { UserRole } from '../enums/user-role.enum';
+import { ObjectType, Field, ID } from '@nestjs/graphql';
 
 @ObjectType('User')
 export class UserEntity {
-  @Field(() => ID)
-  id: string;
-
-  @Field()
-  email: string;
-
-  @Field()
-  name: string;
-
-  @Field(() => UserRole)
-  role: UserRole;
-
-  @Field()
-  isActive: boolean;
-
-  @Field()
-  createdAt: Date;
-
-  @Field()
-  updatedAt: Date;
+  @Field(() => ID) id: string;
+  @Field() email: string;
+  @Field() name: string;
+  @Field() role: string;
+  @Field() roleId: string;
+  @Field() isActive: boolean;
+  @Field({ nullable: true }) avatarStorageKey?: string;
+  @Field() createdAt: Date;
+  @Field() updatedAt: Date;
 }

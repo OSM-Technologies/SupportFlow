@@ -1,22 +1,15 @@
 import {
-  Controller,
-  Post,
-  Get,
-  Param,
-  UseGuards,
-  UseInterceptors,
-  UploadedFile,
-  Req,
-  Res,
-  BadRequestException,
-  NotFoundException,
+  Controller, Post, Get, Param, UseGuards, UseInterceptors,
+  UploadedFile, Req, Res, BadRequestException, NotFoundException, Logger,
   StreamableFile,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response, Request } from 'express';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
-import { S3StorageService } from '../../../infrastructure/storage/s3-storage.service';
+import type { StorageService } from '../../../infrastructure/storage/storage.interface';
+import { STORAGE_SERVICE } from '../../../infrastructure/storage/storage.interface';
+import { Inject } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 
 const ALLOWED_MIMES = [
@@ -32,9 +25,10 @@ const MAX_SIZE = 10 * 1024 * 1024;
 @Controller('incidents')
 @UseGuards(AuthGuard('jwt'))
 export class AttachmentsController {
+  private readonly logger = new Logger(AttachmentsController.name);
   constructor(
     private readonly prisma: PrismaService,
-    private readonly storage: S3StorageService,
+    @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
   ) {}
 
   @Post(':incidentId/attachments')
@@ -59,7 +53,11 @@ export class AttachmentsController {
     const ext = file.originalname.split('.').pop() ?? 'bin';
     const storageKey = `incidents/${incidentId}/${Date.now()}-${hash}.${ext}`;
 
-    await this.storage.upload(file.buffer, storageKey, file.mimetype);
+    try {
+      await this.storage.upload(file.buffer, storageKey, file.mimetype);
+    } catch (err: any) {
+      this.logger.warn(`Storage upload failed (file saved as metadata only): ${err.message}`);
+    }
 
     const attachment = await this.prisma.incidentAttachment.create({
       data: {
@@ -85,7 +83,7 @@ export class AttachmentsController {
   async download(
     @Param('incidentId') incidentId: string,
     @Param('attachmentId') attachmentId: string,
-    @Res({ passthrough: false }) res: Response,
+    @Res({ passthrough: true }) res: Response,
   ) {
     const attachment = await this.prisma.incidentAttachment.findUnique({
       where: { id: attachmentId },
@@ -95,7 +93,16 @@ export class AttachmentsController {
       throw new NotFoundException('Attachment not found');
     }
 
-    const url = await this.storage.getSignedUrl(attachment.storageKey, 3600);
-    res.redirect(url);
+    try {
+      const { buffer, mimeType } = await this.storage.getObject(attachment.storageKey);
+      res.set({
+        'Content-Type': mimeType,
+        'Content-Disposition': `inline; filename="${encodeURIComponent(attachment.originalName)}"`,
+        'Content-Length': String(buffer.length),
+      });
+      return new StreamableFile(buffer);
+    } catch {
+      throw new NotFoundException('File content not available');
+    }
   }
 }

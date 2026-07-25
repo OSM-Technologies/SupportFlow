@@ -6,6 +6,9 @@ import { IncidentsPage } from '@/features/incidents/pages/incidents.page';
 import { IncidentDetailPage } from '@/features/incidents/pages/incident-detail.page';
 import { UsersPage } from '@/features/users/pages/users.page';
 import { ReportsPage } from '@/features/reports/pages/reports.page';
+import { RolesPage } from '@/features/roles/pages/roles.page';
+import { CatalogsPage } from '@/features/catalogs/pages/catalogs.page';
+import { SettingsPage } from '@/features/settings/pages/settings.page';
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
@@ -72,6 +75,24 @@ const reportsRoute = createRoute({
   component: ReportsPage,
 });
 
+const rolesRoute = createRoute({
+  getParentRoute: () => authenticatedLayout,
+  path: '/roles',
+  component: RolesPage,
+});
+
+const catalogsRoute = createRoute({
+  getParentRoute: () => authenticatedLayout,
+  path: '/catalogs',
+  component: CatalogsPage,
+});
+
+const settingsRoute = createRoute({
+  getParentRoute: () => authenticatedLayout,
+  path: '/settings',
+  component: SettingsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   authenticatedLayout.addChildren([
@@ -80,6 +101,9 @@ const routeTree = rootRoute.addChildren([
     incidentDetailRoute,
     usersRoute,
     reportsRoute,
+    rolesRoute,
+    catalogsRoute,
+    settingsRoute,
   ]),
 ]);
 

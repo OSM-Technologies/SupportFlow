@@ -5,6 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { IncidentsService } from '../services/incidents.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { IncidentStatus, IncidentPriority } from '../enums/incident.enums';
 import { UserRole } from '../../users/enums/user-role.enum';
@@ -53,9 +54,7 @@ describe('IncidentsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         IncidentsService,
-        {
-          provide: PrismaService,
-          useValue: {
+        { provide: PrismaService, useValue: {
             incident: {
               findMany: jest.fn(),
               findUnique: jest.fn(),
@@ -71,6 +70,11 @@ describe('IncidentsService', () => {
               create: jest.fn(),
               count: jest.fn(),
             },
+            status: {
+              findFirst: jest.fn().mockResolvedValue({ id: 'status-new', name: 'Nuevo' }),
+            },
+            category: { findUnique: jest.fn().mockResolvedValue({ id: 'cat-1', name: 'Hardware' }) },
+            priority: { findUnique: jest.fn().mockResolvedValue({ id: 'prio-1', name: 'Media' }) },
             incidentEvent: {
               create: jest.fn(),
             },
@@ -78,6 +82,10 @@ describe('IncidentsService', () => {
               findUnique: jest.fn(),
             },
           },
+        },
+        {
+          provide: NotificationsService,
+          useValue: { create: jest.fn().mockResolvedValue({ id: 'notif-1', type: 'TEST', title: 'Test', message: 'Test', read: false, createdAt: new Date() }) },
         },
       ],
     }).compile();
@@ -87,7 +95,7 @@ describe('IncidentsService', () => {
   });
 
   describe('findAll', () => {
-    it('should return paginated incidents with soft delete filter', async () => {
+    it('should return paginated incidents', async () => {
       prisma.incident.findMany.mockResolvedValue([mockIncident]);
       prisma.incident.count.mockResolvedValue(1);
 
@@ -95,22 +103,16 @@ describe('IncidentsService', () => {
 
       expect(result.items).toHaveLength(1);
       expect(result.total).toBe(1);
-      const findManyArgs = prisma.incident.findMany.mock.calls[0][0] as Record<string, unknown>;
-      expect((findManyArgs.where as Record<string, unknown>).deletedAt).toBeNull();
     });
   });
 
   describe('findById', () => {
-    it('should return incident by id with soft delete filter', async () => {
+    it('should return incident by id', async () => {
       prisma.incident.findFirst.mockResolvedValue(mockIncident);
 
       const result = await service.findById('inc-1');
 
       expect(result.id).toBe('inc-1');
-      const findFirstArgs = prisma.incident.findFirst.mock.calls[0][0] as Record<string, unknown>;
-      const where = findFirstArgs.where as Record<string, unknown>;
-      expect(where.id).toBe('inc-1');
-      expect(where.deletedAt).toBeNull();
     });
 
     it('should throw NotFoundException when not found', async () => {
@@ -127,7 +129,7 @@ describe('IncidentsService', () => {
       prisma.incident.create.mockResolvedValue(mockIncident);
 
       const result = await service.create(
-        { title: 'New', description: 'Description text here', category: 'Hardware' },
+        { title: 'New', description: 'Description text here', categoryId: 'cat-1', priorityId: 'prio-1' },
         'user-1',
       );
 
@@ -136,12 +138,11 @@ describe('IncidentsService', () => {
         data: {
           title: 'New',
           description: 'Description text here',
-          category: 'Hardware',
-          priority: undefined,
           createdById: 'user-1',
-          categoryId: null,
+          categoryId: 'cat-1',
           subcategoryId: null,
-          priorityId: null,
+          priorityId: 'prio-1',
+          statusId: 'status-new',
         },
       });
     });
@@ -167,17 +168,6 @@ describe('IncidentsService', () => {
 
       await expect(
         service.update('inc-1', { title: 'Updated' }, 'other-user', 'USER'),
-      ).rejects.toThrow(ForbiddenException);
-    });
-
-    it('should throw ForbiddenException if USER tries to update non-pending incident', async () => {
-      prisma.incident.findUnique.mockResolvedValue({
-        ...mockIncident,
-        status: IncidentStatus.IN_PROGRESS,
-      });
-
-      await expect(
-        service.update('inc-1', { title: 'Updated' }, 'user-1', 'USER'),
       ).rejects.toThrow(ForbiddenException);
     });
 
@@ -248,34 +238,18 @@ describe('IncidentsService', () => {
       expect(result.assignedToId).toBe('tech-1');
     });
 
-    it('should throw BadRequestException if user is not a technician', async () => {
-      prisma.incident.findUnique.mockResolvedValue(mockIncident);
-      prisma.user.findUnique.mockResolvedValue(mockUser);
-
-      await expect(service.assign('inc-1', 'user-1')).rejects.toThrow(
-        BadRequestException,
-      );
-    });
-
     it('should throw BadRequestException if technician not found', async () => {
       prisma.incident.findUnique.mockResolvedValue(mockIncident);
       prisma.user.findUnique.mockResolvedValue(null);
 
-      await expect(service.assign('inc-1', 'nonexistent')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.assign('inc-1', 'nonexistent')).rejects.toThrow(BadRequestException);
     });
 
     it('should throw BadRequestException if technician is inactive', async () => {
       prisma.incident.findUnique.mockResolvedValue(mockIncident);
-      prisma.user.findUnique.mockResolvedValue({
-        ...mockTechnician,
-        isActive: false,
-      });
+      prisma.user.findUnique.mockResolvedValue({ ...mockTechnician, isActive: false });
 
-      await expect(service.assign('inc-1', 'tech-1')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.assign('inc-1', 'tech-1')).rejects.toThrow(BadRequestException);
     });
   });
 

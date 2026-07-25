@@ -1,41 +1,36 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
-import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class CatalogsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAllCategories(isActive?: boolean) {
-    const where: Prisma.CategoryWhereInput = {};
-    if (isActive !== undefined) where.isActive = isActive;
-    return this.prisma.category.findMany({ where, orderBy: { order: 'asc' } });
-  }
-
-  async findCategoryById(id: string) {
-    const cat = await this.prisma.category.findUnique({ where: { id } });
-    if (!cat) throw new NotFoundException('Category not found');
-    return cat;
+  async findAllCategories() {
+    return this.prisma.category.findMany({ orderBy: { order: 'asc' } });
   }
 
   async createCategory(data: { name: string; description?: string; order?: number }) {
-    return this.prisma.category.create({ data });
+    return this.prisma.category.create({ data: { ...data, order: data.order ?? 0 } });
   }
 
   async updateCategory(id: string, data: { name?: string; description?: string; order?: number; isActive?: boolean }) {
-    await this.findCategoryById(id);
+    const cat = await this.prisma.category.findUnique({ where: { id } });
+    if (!cat) throw new NotFoundException('Category not found');
+    if (data.isActive === false) {
+      const incidentCount = await this.prisma.incident.count({ where: { categoryId: id, deletedAt: null } });
+      if (incidentCount > 0) throw new BadRequestException(`Cannot deactivate: ${incidentCount} incidents use this category`);
+    }
     return this.prisma.category.update({ where: { id }, data });
   }
 
-  async findAllSubcategories(categoryId?: string, isActive?: boolean) {
-    const where: Prisma.SubcategoryWhereInput = {};
+  async findAllSubcategories(categoryId?: string) {
+    const where: Record<string, unknown> = {};
     if (categoryId) where.categoryId = categoryId;
-    if (isActive !== undefined) where.isActive = isActive;
     return this.prisma.subcategory.findMany({ where, orderBy: { order: 'asc' } });
   }
 
-  async createSubcategory(data: { name: string; categoryId: string; description?: string; order?: number }) {
-    return this.prisma.subcategory.create({ data });
+  async createSubcategory(data: { name: string; categoryId: string; description?: string }) {
+    return this.prisma.subcategory.create({ data: { ...data, order: 0 } });
   }
 
   async updateSubcategory(id: string, data: { name?: string; description?: string; order?: number; isActive?: boolean }) {
@@ -46,12 +41,36 @@ export class CatalogsService {
     return this.prisma.priority.findMany({ where: { isActive: true }, orderBy: { order: 'asc' } });
   }
 
+  async createPriority(data: { name: string; description?: string; order?: number }) {
+    return this.prisma.priority.create({ data: { ...data, order: data.order ?? 0 } });
+  }
+
+  async updatePriority(id: string, data: { name?: string; description?: string; order?: number; isActive?: boolean }) {
+    const p = await this.prisma.priority.findUnique({ where: { id } });
+    if (!p) throw new NotFoundException('Priority not found');
+    if (data.isActive === false) {
+      const count = await this.prisma.incident.count({ where: { priorityId: id, deletedAt: null } });
+      if (count > 0) throw new BadRequestException(`Cannot deactivate: ${count} incidents use this priority`);
+    }
+    return this.prisma.priority.update({ where: { id }, data });
+  }
+
   async findAllStatuses() {
-    return this.prisma.status.findMany({
-      where: { isActive: true },
-      include: { toTransitions: true },
-      orderBy: { order: 'asc' },
-    });
+    return this.prisma.status.findMany({ where: { isActive: true }, orderBy: { order: 'asc' }, include: { toTransitions: true } });
+  }
+
+  async createStatus(data: { name: string; description?: string; order?: number }) {
+    return this.prisma.status.create({ data: { ...data, order: data.order ?? 0 } });
+  }
+
+  async updateStatus(id: string, data: { name?: string; description?: string; order?: number; isActive?: boolean }) {
+    const s = await this.prisma.status.findUnique({ where: { id } });
+    if (!s) throw new NotFoundException('Status not found');
+    if (data.isActive === false) {
+      const count = await this.prisma.incident.count({ where: { statusId: id, deletedAt: null } });
+      if (count > 0) throw new BadRequestException(`Cannot deactivate: ${count} incidents use this status`);
+    }
+    return this.prisma.status.update({ where: { id }, data });
   }
 
   async findAllTags() {

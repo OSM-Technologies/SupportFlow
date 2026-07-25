@@ -1,14 +1,16 @@
+import { useMemo, useState } from 'react';
+import { useQuery } from '@apollo/client/react';
+import { gql } from '@apollo/client';
 import { useDashboardMetrics } from '@/features/dashboard/api/dashboard.api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend,
-  BarChart, Bar, XAxis, YAxis, CartesianGrid,
-} from 'recharts';
-import { CHART_COLORS, STATUS_LABELS, PRIORITY_LABELS } from '@/features/shared/constants';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from 'recharts';
+import { AlertCircle } from 'lucide-react';
 
-const GLASS_CARD = 'rounded-2xl border border-white/20 bg-white/70 backdrop-blur-lg shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.01] dark:bg-gray-900/60 dark:border-gray-700/30';
-const INNER_GLASS = 'rounded-xl border border-white/10 bg-white/40 backdrop-blur-sm p-3 dark:bg-gray-800/30 dark:border-gray-700/20';
+const CHART_PALETTE = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4', '#ec4899', '#84cc16', '#f97316'];
+const GLASS_CARD = 'rounded-2xl border border-white/20 bg-white/70 backdrop-blur-lg shadow-lg dark:bg-gray-900/60 dark:border-gray-700/30';
 
 function formatMonth(month: string): string {
   const [y, m] = month.split('-');
@@ -17,163 +19,95 @@ function formatMonth(month: string): string {
 }
 
 export function DashboardPage() {
-  const { data: metrics, isLoading } = useDashboardMetrics();
+  const [range, setRange] = useState(30);
+  const { data: metricsData, loading: isLoading } = useDashboardMetrics();
+  const metrics = (metricsData as any)?.dashboardMetrics;
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6 p-6">
-        <Skeleton className="h-8 w-64" />
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map(() => (
-            <Skeleton key={crypto.randomUUID()} className="h-28 rounded-2xl" />
-          ))}
-        </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-72 rounded-2xl" />
-          <Skeleton className="h-72 rounded-2xl" />
-          <Skeleton className="h-72 rounded-2xl" />
-        </div>
-      </div>
-    );
-  }
+  const { data: stData } = useQuery(gql`query { catalogStatuses { id name } }`, { fetchPolicy: 'cache-and-network' });
+  const { data: prData } = useQuery(gql`query { catalogPriorities { id name } }`, { fetchPolicy: 'cache-and-network' });
+  const { data: catData } = useQuery(gql`query { catalogCategories { id name } }`, { fetchPolicy: 'cache-and-network' });
+  const statuses = (stData as any)?.catalogStatuses ?? [];
+  const priorities = (prData as any)?.catalogPriorities ?? [];
+  const cats = (catData as any)?.catalogCategories ?? [];
+  const statusMap = useMemo(() => { const m: Record<string, string> = {}; statuses.forEach((s: any) => { m[s.id] = s.name }); return m; }, [statuses]);
+  const priorityMap = useMemo(() => { const m: Record<string, string> = {}; priorities.forEach((p: any) => { m[p.id] = p.name }); return m; }, [priorities]);
+  const catMap = useMemo(() => { const m: Record<string, string> = {}; cats.forEach((c: any) => { m[c.id] = c.name }); return m; }, [cats]);
 
+  const { data: satData } = useQuery(gql`query { satisfactionMetrics { average total } }`, { fetchPolicy: 'cache-and-network' });
+  const satisfaction = (satData as any)?.satisfactionMetrics;
+  const { data: wlData } = useQuery(gql`query { workloadBreakdown { technicianId byStatus { statusId count } } }`, { fetchPolicy: 'cache-and-network' });
+  const workload = (wlData as any)?.workloadBreakdown ?? [];
+  const { data: resData } = useQuery(gql`query { resolutionByStatus { statusId avgDays count } }`, { fetchPolicy: 'cache-and-network' });
+  const resolution = (resData as any)?.resolutionByStatus ?? [];
+
+  if (isLoading) return (<div className="space-y-6 p-6"><Skeleton className="h-8 w-64" /><div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 4 }).map(() => (<Skeleton key={crypto.randomUUID()} className="h-28 rounded-2xl" />))}</div></div>);
   if (!metrics) return null;
+  if (metrics.totalIncidents === 0) return (<div className="flex flex-col items-center justify-center py-20"><div className="flex size-20 items-center justify-center rounded-full bg-muted"><AlertCircle className="size-10 text-muted-foreground" /></div><h2 className="mt-6 text-xl font-semibold">No hay incidencias</h2></div>);
 
-  const pendingCount = metrics.byStatus.find((s) => s.status === 'PENDING')?.count ?? 0;
-  const inProgressCount = metrics.byStatus.find((s) => s.status === 'IN_PROGRESS')?.count ?? 0;
-  const resolvedCount = metrics.byStatus.find((s) => s.status === 'RESOLVED')?.count ?? 0;
-  const closedCount = metrics.byStatus.find((s) => s.status === 'CLOSED')?.count ?? 0;
-  const criticalCount = metrics.byPriority.find((p) => p.priority === 'CRITICAL')?.count ?? 0;
+  const statusData = metrics.byStatus.map((s: any, i: number) => ({ name: statusMap[s.statusId] ?? s.statusId, value: s.count, color: CHART_PALETTE[i % CHART_PALETTE.length] }));
+  const priorityData = metrics.byPriority.map((p: any, i: number) => ({ name: priorityMap[p.priorityId] ?? p.priorityId, value: p.count, color: CHART_PALETTE[i % CHART_PALETTE.length] }));
+  const categoryData = metrics.byCategory.map((c: any) => ({ name: catMap[c.categoryId] ?? c.categoryId, count: c.count }));
+  const monthData = metrics.byMonth.map((m: any) => ({ name: formatMonth(m.month), count: m.count }));
 
-  const statusData = metrics.byStatus.map((s) => ({
-    name: STATUS_LABELS[s.status] ?? s.status,
-    value: s.count,
-    color: CHART_COLORS[s.status as keyof typeof CHART_COLORS] ?? '#9ca3af',
-  }));
-
-  const priorityData = metrics.byPriority.map((p) => ({
-    name: PRIORITY_LABELS[p.priority] ?? p.priority,
-    value: p.count,
-    color: CHART_COLORS[p.priority as keyof typeof CHART_COLORS] ?? '#facc15',
-  }));
-
-  const categoryData = metrics.byCategory.map((c) => ({
-    name: c.category,
-    count: c.count,
-  }));
-
-  const monthData = metrics.byMonth.map((m) => ({
-    name: formatMonth(m.month),
-    count: m.count,
-  }));
+  const workloadBars = workload.map((w: any) => {
+    const entry: any = { name: w.technicianId.slice(-8) };
+    let total = 0;
+    w.byStatus.forEach((s: any) => { entry[s.statusId] = s.count; total += s.count; });
+    entry.total = total;
+    return entry;
+  });
+  const workloadStatusIds = [...new Set(workload.flatMap((w: any) => w.byStatus.map((s: any) => s.statusId)))] as string[];
 
   return (
     <div className="space-y-6 p-4">
+      <div className="flex items-center gap-4">
+        <div className="flex-1" />
+        <div className="flex items-center gap-2">
+          <Label className="text-xs text-muted-foreground">Periodo</Label>
+          <Select value={String(range)} onValueChange={(v) => setRange(Number(v))}>
+            <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="7">7 dias</SelectItem><SelectItem value="15">15 dias</SelectItem><SelectItem value="30">30 dias</SelectItem><SelectItem value="90">90 dias</SelectItem></SelectContent>
+          </Select>
+        </div>
+      </div>
+
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card className={`${GLASS_CARD} !border-l-4 !border-l-blue-500`}>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Total</p>
-                <p className="text-3xl font-bold tabular-nums">{metrics.totalIncidents}</p>
-              </div>
-              <div className="flex size-12 items-center justify-center rounded-2xl bg-blue-100 dark:bg-blue-900/40">
-                <span className="text-blue-600 dark:text-blue-400 text-xl font-bold">{metrics.totalIncidents}</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className={`${GLASS_CARD} !border-l-4 !border-l-amber-500`}>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Abiertas</p>
-                <p className="text-3xl font-bold tabular-nums">{pendingCount + inProgressCount}</p>
-              </div>
-              <div className="flex size-12 items-center justify-center rounded-2xl bg-amber-100 dark:bg-amber-900/40">
-                <span className="text-amber-600 dark:text-amber-400 text-sm font-medium">{pendingCount}p · {inProgressCount}x</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className={`${GLASS_CARD} !border-l-4 !border-l-green-500`}>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Resueltas</p>
-                <p className="text-3xl font-bold tabular-nums">{resolvedCount + closedCount}</p>
-              </div>
-              <div className="flex size-12 items-center justify-center rounded-2xl bg-green-100 dark:bg-green-900/40">
-                <span className="text-green-600 dark:text-green-400 text-sm font-medium">{metrics.resolutionRate}%</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className={`${GLASS_CARD} !border-l-4 !border-l-red-500`}>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Criticas</p>
-                <p className="text-3xl font-bold tabular-nums text-destructive">{criticalCount}</p>
-              </div>
-              <div className="flex size-12 items-center justify-center rounded-2xl bg-red-100 dark:bg-red-900/40">
-                <span className="text-red-600 dark:text-red-400 text-xl font-bold">{criticalCount}</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        {[
+          { label: 'Total', value: metrics.totalIncidents, color: 'blue' },
+          { label: 'Abiertas', value: statusData.filter((s: any) => s.name === 'Nuevo' || s.name === 'Asignado' || s.name === 'En Progreso').reduce((a: number, s: any) => a + s.value, 0), color: 'amber' },
+          { label: 'Resueltas', value: metrics.resolutionRate.toFixed(1) + '%', color: 'green' },
+          { label: 'Criticas', value: priorityData.filter((p: any) => p.name === 'Critica').reduce((a: number, p: any) => a + p.value, 0), color: 'red' },
+        ].map((card) => (
+          <Card key={card.label} className={`${GLASS_CARD} !border-l-4 !border-l-${card.color}-500`}>
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{card.label}</p>
+              <p className="text-3xl font-bold tabular-nums">{card.value}</p>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Card className={GLASS_CARD}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">Por Estado</CardTitle>
-          </CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Por Estado</CardTitle></CardHeader>
           <CardContent>
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={statusData}
-                    cx="50%" cy="50%" innerRadius={48} outerRadius={76}
-                    paddingAngle={3} dataKey="value" strokeWidth={2}
-                    stroke="rgba(255,255,255,0.8)"
-                  >
-                    {statusData.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                  <Legend
-                    formatter={(value) => <span className="text-xs">{value}</span>}
-                    iconSize={8}
-                  />
-                </PieChart>
+                <PieChart><Pie data={statusData} cx="50%" cy="50%" innerRadius={40} outerRadius={70} paddingAngle={3} dataKey="value">{statusData.map((e: any) => (<Cell key={e.name} fill={e.color} />))}</Pie><Tooltip /><Legend iconSize={8} /></PieChart>
               </ResponsiveContainer>
             </div>
           </CardContent>
         </Card>
 
         <Card className={GLASS_CARD}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">Por Prioridad</CardTitle>
-          </CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Por Prioridad</CardTitle></CardHeader>
           <CardContent>
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={priorityData} margin={{ top: 0, right: 4, bottom: 0, left: -20 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(128,128,128,0.15)" />
-                  <XAxis dataKey="name" fontSize={10} tickLine={false} axisLine={false} />
-                  <YAxis fontSize={10} tickLine={false} axisLine={false} />
-                  <Tooltip />
-                  <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={40}>
-                    {priorityData.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                  </Bar>
+                  <XAxis dataKey="name" fontSize={10} tickLine={false} axisLine={false} /><YAxis fontSize={10} tickLine={false} axisLine={false} /><Tooltip />
+                  <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={40}>{priorityData.map((e: any) => (<Cell key={e.name} fill={e.color} />))}</Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -181,67 +115,99 @@ export function DashboardPage() {
         </Card>
 
         <Card className={GLASS_CARD}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">Indicadores</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className={INNER_GLASS}>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">Tasa de resolucion</span>
-                <span className="text-lg font-bold text-blue-600 dark:text-blue-400">{metrics.resolutionRate}%</span>
-              </div>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Satisfaccion</CardTitle></CardHeader>
+          <CardContent>
+            <div className="h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={[{ name: 'Promedio', value: satisfaction?.average ?? 0 }, { name: 'Total', value: satisfaction?.total ?? 0 }]} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(128,128,128,0.15)" />
+                  <XAxis dataKey="name" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis fontSize={10} tickLine={false} axisLine={false} domain={[0, 5]} />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="value" stroke="#f59e0b" strokeWidth={2} dot={{ r: 6, fill: '#f59e0b' }} />
+                </LineChart>
+              </ResponsiveContainer>
             </div>
-            <div className={INNER_GLASS}>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">Promedio resolucion</span>
-                <span className="text-lg font-bold text-amber-600 dark:text-amber-400">{metrics.avgResolutionDays} dias</span>
-              </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card className={GLASS_CARD}>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Carga por Responsable</CardTitle></CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={workloadBars} margin={{ top: 0, right: 4, bottom: 0, left: -20 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(128,128,128,0.15)" />
+                  <XAxis dataKey="name" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis fontSize={10} tickLine={false} axisLine={false} />
+                  <Tooltip formatter={(value: any, name: any) => [value, statusMap[name] ?? name]} />
+                  {workloadStatusIds.map((sid, i) => (<Bar key={sid} dataKey={sid} stackId="a" fill={CHART_PALETTE[i % CHART_PALETTE.length]} radius={i === workloadStatusIds.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]} maxBarSize={48} />))}
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-            <div className={INNER_GLASS}>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">Total usuarios</span>
-                <span className="text-lg font-bold text-green-600 dark:text-green-400">{metrics.userStats.total}</span>
-              </div>
+          </CardContent>
+        </Card>
+
+        <Card className={GLASS_CARD}>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Volumen Mensual por Categoria</CardTitle></CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={categoryData} layout="vertical" margin={{ top: 0, right: 4, bottom: 0, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(128,128,128,0.15)" />
+                  <XAxis type="number" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis dataKey="name" type="category" fontSize={10} tickLine={false} axisLine={false} width={80} />
+                  <Tooltip />
+                  <Bar dataKey="count" radius={[0, 4, 4, 0]} maxBarSize={28}>{categoryData.map((_: any, i: number) => (<Cell key={i} fill={CHART_PALETTE[i % CHART_PALETTE.length]} />))}</Bar>
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-            <div className="border-t border-white/10 pt-2 dark:border-gray-700/20">
-              <p className="text-xs text-muted-foreground mb-1">Tendencia mensual</p>
-              <div className="flex gap-1">
-                {monthData.slice(-6).map((m) => (
-                  <div
-                    key={m.name}
-                    className="flex-1 flex flex-col items-center gap-0.5"
-                    title={`${m.name}: ${m.count}`}
-                  >
-                    <div className="w-full rounded-t-sm bg-blue-500/60 dark:bg-blue-400/60" style={{ height: `${Math.max(8, (m.count / Math.max(...monthData.map(d => d.count), 1)) * 32)}px` }} />
-                    <span className="text-[9px] text-muted-foreground">{m.name.split(' ')[1] ?? m.name.slice(-2)}</span>
-                  </div>
-                ))}
-              </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card className={GLASS_CARD}>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Tiempo de Resolucion por Estado</CardTitle></CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={resolution.map((r: any) => ({ name: statusMap[r.statusId] ?? r.statusId, dias: r.avgDays, count: r.count }))} margin={{ top: 0, right: 4, bottom: 0, left: -20 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(128,128,128,0.15)" />
+                  <XAxis dataKey="name" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis fontSize={10} tickLine={false} axisLine={false} />
+                  <Tooltip formatter={(v: any, k: any) => [k === 'dias' ? `${v} dias` : v, k === 'dias' ? 'Promedio' : 'Cantidad']} />
+                  <Bar dataKey="dias" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={48} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className={GLASS_CARD}>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Tendencia de Incidencias</CardTitle></CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={monthData} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(128,128,128,0.15)" />
+                  <XAxis dataKey="name" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis fontSize={10} tickLine={false} axisLine={false} />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="count" stroke="#3b82f6" strokeWidth={2.5} dot={{ r: 4, fill: '#3b82f6' }} />
+                </LineChart>
+              </ResponsiveContainer>
             </div>
           </CardContent>
         </Card>
       </div>
 
       <Card className={GLASS_CARD}>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base font-semibold">Incidencias por Categoria</CardTitle>
-        </CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Actividad Reciente</CardTitle></CardHeader>
         <CardContent>
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categoryData} layout="vertical" margin={{ top: 0, right: 4, bottom: 0, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(128,128,128,0.15)" />
-                <XAxis type="number" fontSize={10} tickLine={false} axisLine={false} />
-                <YAxis dataKey="name" type="category" fontSize={10} tickLine={false} axisLine={false} width={80} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#3b82f6" radius={[0, 4, 4, 0]} maxBarSize={28}>
-                  {categoryData.map((entry) => (
-                    <Cell key={entry.name} fill={`hsl(${Math.random() * 60 + 210}, 85%, 65%)`} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <div className="text-center"><p className="text-sm text-muted-foreground">Satisfaccion promedio: {satisfaction?.average?.toFixed(1) ?? '—'} ★ de {satisfaction?.total ?? 0} calificaciones</p></div>
         </CardContent>
       </Card>
     </div>

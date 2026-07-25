@@ -7,61 +7,66 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum UserRole {
-  ADMIN
-  TECHNICIAN
-  USER
+enum PermissionEffect {
+  ALLOW
+  DENY
 }
 
-enum IncidentStatus {
-  PENDING
-  IN_PROGRESS
+enum IncidentEventType {
+  CREATED
+  STATUS_CHANGED
+  PRIORITY_CHANGED
+  CATEGORY_CHANGED
+  ASSIGNED
+  UNASSIGNED
+  COMMENT_ADDED
+  ATTACHMENT_ADDED
+  ATTACHMENT_REMOVED
   RESOLVED
+  REOPENED
   CLOSED
-}
-
-enum IncidentPriority {
-  LOW
-  MEDIUM
-  HIGH
-  CRITICAL
+  SUBCATEGORY_CHANGED
 }
 
 model User {
-  id        String    @id @default(auto()) @map("_id") @db.ObjectId
-  email     String    @unique
-  password  String
-  name      String
-  role      UserRole  @default(USER)
-  isActive  Boolean   @default(true)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  email              String   @unique
+  password           String
+  name               String
+  isActive           Boolean  @default(true)
+  mustChangePassword Boolean  @default(false)
+  avatarStorageKey  String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
-  createdIncidents  Incident[] @relation("CreatedBy")
-  assignedIncidents Incident[] @relation("AssignedTo")
-  comments          Comment[]
-  refreshTokens     RefreshToken[]
-  permissionOverrides PermissionOverride[]
-  permissionUsages    PermissionUsage[]
-  incidentEvents      IncidentEvent[]
-  incidentAttachments IncidentAttachment[]
-  reports             Report[]
+  createdIncidents     Incident[]           @relation("CreatedBy")
+  assignedIncidents    Incident[]           @relation("AssignedTo")
+  comments             Comment[]
+  refreshTokens        RefreshToken[]
+  permissionOverrides  PermissionOverride[]
+  permissionUsages     PermissionUsage[]
+  incidentEvents       IncidentEvent[]
+  incidentAttachments  IncidentAttachment[]
+  reports              Report[]
+  notifications       Notification[]
+  auditLogs            AuditLog[]
+  incidentFeedbacks    IncidentFeedback[]
+
+  roleRel Role    @relation(fields: [roleId], references: [id])
+  roleId  String  @db.ObjectId
 
   @@map("users")
 }
 
 model Incident {
-  id          String           @id @default(auto()) @map("_id") @db.ObjectId
-  title       String
-  description String
-  category    String
-  priority    IncidentPriority @default(MEDIUM)
-  status      IncidentStatus   @default(PENDING)
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
-  deletedAt   DateTime?
-  resolvedAt  DateTime?
-  closedAt    DateTime?
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  title         String
+  description   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+  resolvedAt    DateTime?
+  closedAt      DateTime?
 
   createdBy   User   @relation("CreatedBy", fields: [createdById], references: [id])
   createdById String @db.ObjectId
@@ -69,30 +74,30 @@ model Incident {
   assignedTo   User?   @relation("AssignedTo", fields: [assignedToId], references: [id])
   assignedToId String? @db.ObjectId
 
-  categoryRel   Category? @relation(fields: [categoryId], references: [id])
-  categoryId    String?   @db.ObjectId
+  category   Category  @relation(fields: [categoryId], references: [id])
+  categoryId String    @db.ObjectId
 
   subcategory   Subcategory? @relation(fields: [subcategoryId], references: [id])
   subcategoryId String?      @db.ObjectId
 
-  priorityRel   Priority? @relation(fields: [priorityId], references: [id])
-  priorityId    String?   @db.ObjectId
+  priority   Priority @relation(fields: [priorityId], references: [id])
+  priorityId String   @db.ObjectId
 
-  statusRel   Status? @relation(fields: [statusId], references: [id])
-  statusId    String?   @db.ObjectId
+  status   Status @relation(fields: [statusId], references: [id])
+  statusId String @db.ObjectId
 
   comments    Comment[]
   events      IncidentEvent[]
   attachments IncidentAttachment[]
+  incidentTags IncidentTag[]
+  incidentFeedbacks IncidentFeedback[]
 
   @@index([createdById])
   @@index([assignedToId])
-  @@index([status])
-  @@index([priority])
-  @@index([category])
-  @@index([createdAt])
   @@index([categoryId])
+  @@index([priorityId])
   @@index([statusId])
+  @@index([createdAt])
   @@map("incidents")
 }
 
@@ -105,8 +110,8 @@ model Comment {
   author   User   @relation(fields: [authorId], references: [id])
   authorId String @db.ObjectId
 
-  incident    Incident @relation(fields: [incidentId], references: [id])
-  incidentId  String   @db.ObjectId
+  incident   Incident @relation(fields: [incidentId], references: [id])
+  incidentId String   @db.ObjectId
 
   attachments IncidentAttachment[]
 
@@ -127,11 +132,6 @@ model RefreshToken {
   @@index([userId])
   @@index([expiresAt])
   @@map("refresh_tokens")
-}
-
-enum PermissionEffect {
-  ALLOW
-  DENY
 }
 
 model Permission {
@@ -158,6 +158,7 @@ model Role {
   updatedAt   DateTime @updatedAt
 
   rolePermissions RolePermission[]
+  users           User[]
 
   @@map("roles")
 }
@@ -178,21 +179,21 @@ model RolePermission {
 }
 
 model PermissionOverride {
-  id           String           @id @default(auto()) @map("_id") @db.ObjectId
-  effect       PermissionEffect
-  startsAt     DateTime?
-  expiresAt    DateTime?
-  maxUses      Int?
-  currentUses  Int              @default(0)
-  reason       String?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  id          String           @id @default(auto()) @map("_id") @db.ObjectId
+  effect      PermissionEffect
+  startsAt    DateTime?
+  expiresAt   DateTime?
+  maxUses     Int?
+  currentUses Int              @default(0)
+  reason      String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
-  user       User       @relation(fields: [userId], references: [id])
-  userId     String     @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id])
+  userId String @db.ObjectId
 
-  permission Permission @relation(fields: [permissionId], references: [id])
-  permissionId String   @db.ObjectId
+  permission   Permission @relation(fields: [permissionId], references: [id])
+  permissionId String     @db.ObjectId
 
   permissionUsages PermissionUsage[]
 
@@ -209,11 +210,11 @@ model PermissionUsage {
   metadata     Json?
   consumedAt   DateTime @default(now())
 
-  user       User       @relation(fields: [userId], references: [id])
-  userId     String     @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id])
+  userId String @db.ObjectId
 
-  permission Permission @relation(fields: [permissionId], references: [id])
-  permissionId String   @db.ObjectId
+  permission   Permission @relation(fields: [permissionId], references: [id])
+  permissionId String     @db.ObjectId
 
   override   PermissionOverride? @relation(fields: [overrideId], references: [id])
   overrideId String?             @db.ObjectId
@@ -314,22 +315,24 @@ model Tag {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  incidentTags IncidentTag[]
+
   @@map("tags")
 }
 
-enum IncidentEventType {
-  CREATED
-  STATUS_CHANGED
-  PRIORITY_CHANGED
-  CATEGORY_CHANGED
-  ASSIGNED
-  UNASSIGNED
-  COMMENT_ADDED
-  ATTACHMENT_ADDED
-  ATTACHMENT_REMOVED
-  RESOLVED
-  REOPENED
-  CLOSED
+model IncidentTag {
+  id         String @id @default(auto()) @map("_id") @db.ObjectId
+
+  incident   Incident @relation(fields: [incidentId], references: [id])
+  incidentId String   @db.ObjectId
+
+  tag   Tag    @relation(fields: [tagId], references: [id])
+  tagId String @db.ObjectId
+
+  @@index([incidentId])
+  @@index([tagId])
+  @@unique([incidentId, tagId])
+  @@map("incident_tags")
 }
 
 model IncidentEvent {
@@ -372,6 +375,35 @@ model IncidentAttachment {
   @@map("incident_attachments")
 }
 
+model Notification {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  type      String
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String @db.ObjectId
+
+  @@index([userId, read])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model Report {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  type          String
+  storageKey    String
+  createdAt     DateTime @default(now())
+
+  generatedBy   User   @relation(fields: [generatedById], references: [id])
+  generatedById String @db.ObjectId
+
+  @@index([generatedById])
+  @@map("reports")
+}
+
 model SystemSetting {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
   key         String   @unique
@@ -382,15 +414,39 @@ model SystemSetting {
   @@map("system_settings")
 }
 
-model Report {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  type        String
-  generatedById String @db.ObjectId
-  storageKey  String
-  createdAt   DateTime @default(now())
+model AuditLog {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  action     String
+  entityType String
+  entityId   String?
+  oldValue   Json?
+  newValue   Json?
+  metadata   Json?
+  createdAt  DateTime @default(now())
 
-  generatedBy User @relation(fields: [generatedById], references: [id])
+  actor   User   @relation(fields: [actorId], references: [id])
+  actorId String @db.ObjectId
 
-  @@index([generatedById])
-  @@map("reports")
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+model IncidentFeedback {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String   @db.ObjectId
+
+  incident  Incident @relation(fields: [incidentId], references: [id])
+  incidentId String  @db.ObjectId
+
+  @@unique([userId, incidentId])
+  @@index([incidentId])
+  @@map("incident_feedback")
 }

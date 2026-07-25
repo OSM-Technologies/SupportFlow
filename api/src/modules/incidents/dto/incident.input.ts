@@ -1,6 +1,5 @@
 import { InputType, Field } from '@nestjs/graphql';
-import { IsString, MinLength, IsEnum, IsOptional } from 'class-validator';
-import { IncidentPriority } from '../enums/incident.enums';
+import { IsString, MinLength, IsOptional } from 'class-validator';
 
 @InputType()
 export class CreateIncidentInput {
@@ -16,27 +15,16 @@ export class CreateIncidentInput {
 
   @Field()
   @IsString()
-  category: string;
+  categoryId: string;
 
-  @Field(() => IncidentPriority, { defaultValue: IncidentPriority.MEDIUM })
-  @IsEnum(IncidentPriority)
-  @IsOptional()
-  priority?: IncidentPriority;
-
-  @Field({ nullable: true })
+  @Field()
   @IsString()
-  @IsOptional()
-  categoryId?: string;
+  priorityId: string;
 
   @Field({ nullable: true })
   @IsString()
   @IsOptional()
   subcategoryId?: string;
-
-  @Field({ nullable: true })
-  @IsString()
-  @IsOptional()
-  priorityId?: string;
 }
 
 @InputType()
@@ -56,27 +44,7 @@ export class UpdateIncidentInput {
   @Field({ nullable: true })
   @IsString()
   @IsOptional()
-  category?: string;
-
-  @Field(() => IncidentPriority, { nullable: true })
-  @IsEnum(IncidentPriority)
-  @IsOptional()
-  priority?: IncidentPriority;
-
-  @Field({ nullable: true })
-  @IsString()
-  @IsOptional()
-  assignedToId?: string;
-
-  @Field({ nullable: true })
-  @IsString()
-  @IsOptional()
   categoryId?: string;
-
-  @Field({ nullable: true })
-  @IsString()
-  @IsOptional()
-  subcategoryId?: string;
 
   @Field({ nullable: true })
   @IsString()
@@ -86,24 +54,35 @@ export class UpdateIncidentInput {
   @Field({ nullable: true })
   @IsString()
   @IsOptional()
+  subcategoryId?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
   statusId?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  assignedToId?: string;
 }
 
 @InputType()
 export class IncidentFilterInput {
-  @Field(() => IncidentPriority, { nullable: true })
+  @Field({ nullable: true })
+  @IsString()
   @IsOptional()
-  priority?: IncidentPriority;
+  statusId?: string;
 
   @Field({ nullable: true })
   @IsString()
   @IsOptional()
-  status?: string;
+  priorityId?: string;
 
   @Field({ nullable: true })
   @IsString()
   @IsOptional()
-  category?: string;
+  categoryId?: string;
 
   @Field({ nullable: true })
   @IsString()
@@ -124,9 +103,13 @@ export class IncidentFilterInput {
 @InputType()
 export class IncidentSortInput {
   @Field({ defaultValue: 'createdAt' })
+  @IsString()
+  @IsOptional()
   field: string;
 
   @Field({ defaultValue: 'desc' })
+  @IsString()
+  @IsOptional()
   direction: string;
 }
 

@@ -15,33 +15,40 @@ export class DashboardService {
       byMonth,
       userStats,
     ] = await Promise.all([
-      this.prisma.incident.count({ where: { deletedAt: null } }),
+      this.prisma.incident.count({ where: {} }),
       this.prisma.incident.groupBy({
-        by: ['status'],
-        where: { deletedAt: null },
-        _count: { status: true },
+        by: ['statusId'],
+        where: {},
+        _count: { statusId: true },
       }),
       this.prisma.incident.groupBy({
-        by: ['priority'],
-        where: { deletedAt: null },
-        _count: { priority: true },
+        by: ['priorityId'],
+        where: {},
+        _count: { priorityId: true },
       }),
       this.prisma.incident.groupBy({
-        by: ['category'],
-        where: { deletedAt: null },
-        _count: { category: true },
+        by: ['categoryId'],
+        where: {},
+        _count: { categoryId: true },
       }),
       this.prisma.incident.groupBy({
         by: ['assignedToId'],
-        where: { deletedAt: null },
+        where: {},
         _count: { assignedToId: true },
       }),
       this.getMonthlyStats(),
       this.getUserStats(),
     ]);
 
-    const resolved = byStatus.find((s) => s.status === 'RESOLVED')?._count.status ?? 0;
-    const closed = byStatus.find((s) => s.status === 'CLOSED')?._count.status ?? 0;
+    const resolvedStatuses = await this.prisma.status.findMany({
+      where: { name: { in: ['Resuelta', 'Cerrada'] } },
+      select: { id: true },
+    });
+    const resolvedIds = resolvedStatuses.map(s => s.id);
+    const resolved = byStatus
+      .filter((s) => resolvedIds.includes(s.statusId))
+      .reduce((sum, s) => sum + (s._count?.statusId ?? 0), 0);
+    const closed = resolved;
     const resolutionRate =
       totalIncidents > 0
         ? ((resolved + closed) / totalIncidents) * 100
@@ -52,16 +59,16 @@ export class DashboardService {
     return {
       totalIncidents,
       byStatus: byStatus.map((s) => ({
-        status: s.status,
-        count: s._count.status,
+        statusId: s.statusId,
+        count: s._count?.statusId ?? 0,
       })),
       byPriority: byPriority.map((p) => ({
-        priority: p.priority,
-        count: p._count.priority,
+        priorityId: p.priorityId,
+        count: p._count?.priorityId ?? 0,
       })),
       byCategory: byCategory.map((c) => ({
-        category: c.category,
-        count: c._count.category,
+        categoryId: c.categoryId,
+        count: c._count?.categoryId ?? 0,
       })),
       byTechnician: byTechnician
         .filter((t) => t.assignedToId)
@@ -81,7 +88,7 @@ export class DashboardService {
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
     const incidents = await this.prisma.incident.findMany({
-      where: { createdAt: { gte: sixMonthsAgo }, deletedAt: null },
+      where: { createdAt: { gte: sixMonthsAgo } },
       select: { createdAt: true },
     });
 
@@ -97,33 +104,33 @@ export class DashboardService {
   }
 
   private async getUserStats() {
-    const [total, byRole] = await Promise.all([
+    const [total, byRoleId] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.user.groupBy({
-        by: ['role'],
-        _count: { role: true },
+        by: ['roleId'],
+        _count: { roleId: true },
       }),
     ]);
-
     return {
       total,
-      byRole: byRole.map((r) => ({
-        role: r.role,
-        count: r._count.role,
+      byRole: byRoleId.map((r) => ({
+        role: r.roleId,
+        count: r._count?.roleId ?? 0,
       })),
     };
   }
 
   private async getAvgResolutionDays(): Promise<number> {
+    const resolvedIds = await this.prisma.status.findMany({
+      where: { name: { in: ['Resuelta', 'Cerrada'] } },
+      select: { id: true },
+    });
     const resolvedIncidents = await this.prisma.incident.findMany({
       where: {
-        status: { in: ['RESOLVED', 'CLOSED'] },
+        statusId: { in: resolvedIds.map(s => s.id) },
         deletedAt: null,
       },
-      select: {
-        createdAt: true,
-        updatedAt: true,
-      },
+      select: { createdAt: true, updatedAt: true },
     });
 
     if (resolvedIncidents.length === 0) return 0;
@@ -134,5 +141,43 @@ export class DashboardService {
     }, 0);
 
     return totalDays / resolvedIncidents.length;
+  }
+
+  async getWorkloadBreakdown() {
+    const incidents = await this.prisma.incident.findMany({
+      where: { deletedAt: null, assignedToId: { not: null } },
+      select: { assignedToId: true, statusId: true },
+    });
+    const techMap = new Map<string, Map<string, number>>();
+    for (const i of incidents) {
+      if (!i.assignedToId) continue;
+      if (!techMap.has(i.assignedToId)) techMap.set(i.assignedToId, new Map());
+      const statusMap = techMap.get(i.assignedToId)!;
+      statusMap.set(i.statusId, (statusMap.get(i.statusId) ?? 0) + 1);
+    }
+    return Array.from(techMap.entries()).map(([techId, statuses]) => ({
+      technicianId: techId,
+      byStatus: Array.from(statuses.entries()).map(([statusId, count]) => ({ statusId, count })),
+    }));
+  }
+
+  async getResolutionByStatus() {
+    const incidents = await this.prisma.incident.findMany({
+      where: { deletedAt: null, resolvedAt: { not: null } },
+      select: { statusId: true, createdAt: true, resolvedAt: true },
+    });
+    const statusMap = new Map<string, { total: number; count: number }>();
+    for (const i of incidents) {
+      if (!i.resolvedAt) continue;
+      if (!statusMap.has(i.statusId)) statusMap.set(i.statusId, { total: 0, count: 0 });
+      const entry = statusMap.get(i.statusId)!;
+      entry.total += (new Date(i.resolvedAt).getTime() - new Date(i.createdAt).getTime()) / (1000 * 60 * 60 * 24);
+      entry.count++;
+    }
+    return Array.from(statusMap.entries()).map(([statusId, data]) => ({
+      statusId,
+      avgDays: Math.round((data.total / data.count) * 100) / 100,
+      count: data.count,
+    }));
   }
 }

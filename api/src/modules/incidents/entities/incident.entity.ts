@@ -1,5 +1,4 @@
 import { ObjectType, Field, ID } from '@nestjs/graphql';
-import { IncidentStatus, IncidentPriority } from '../enums/incident.enums';
 
 @ObjectType('Incident')
 export class IncidentEntity {
@@ -13,31 +12,22 @@ export class IncidentEntity {
   description: string;
 
   @Field()
-  category: string;
+  categoryId: string;
 
-  @Field(() => IncidentPriority)
-  priority: IncidentPriority;
+  @Field()
+  priorityId: string;
 
-  @Field(() => IncidentStatus)
-  status: IncidentStatus;
+  @Field()
+  statusId: string;
 
   @Field()
   createdById: string;
 
   @Field({ nullable: true })
-  assignedToId?: string;
-
-  @Field({ nullable: true })
-  categoryId?: string;
-
-  @Field({ nullable: true })
   subcategoryId?: string;
 
   @Field({ nullable: true })
-  priorityId?: string;
-
-  @Field({ nullable: true })
-  statusId?: string;
+  assignedToId?: string;
 
   @Field()
   createdAt: Date;

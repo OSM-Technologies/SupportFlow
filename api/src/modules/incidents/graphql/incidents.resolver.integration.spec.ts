@@ -7,6 +7,7 @@ import { UsersService } from '../../users/services/users.service';
 import { UsersLoader } from '../../users/loaders/users.loader';
 import { CommentsLoader } from '../loaders/comments.loader';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { IncidentStatus, IncidentPriority } from '../enums/incident.enums';
 import { UserRole } from '../../users/enums/user-role.enum';
 
@@ -51,6 +52,11 @@ describe('IncidentsResolver (integration)', () => {
     incidentEvent: {
       create: jest.fn(),
     },
+    status: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'status-new', name: 'Nuevo' }),
+    },
+    category: { findUnique: jest.fn().mockResolvedValue({ id: 'cat-1', name: 'Hardware' }) },
+    priority: { findUnique: jest.fn().mockResolvedValue({ id: 'prio-1', name: 'Media' }) },
     user: {
       findUnique: jest.fn().mockResolvedValue({
         id: 'user-1',
@@ -104,6 +110,10 @@ describe('IncidentsResolver (integration)', () => {
             get: jest.fn().mockReturnValue('test-secret'),
           },
         },
+        {
+          provide: NotificationsService,
+          useValue: { create: jest.fn().mockResolvedValue({ id: 'notif-1', type: 'TEST', title: 'T', message: 'M', read: false, createdAt: new Date() }) },
+        },
       ],
     }).compile();
 
@@ -132,15 +142,10 @@ describe('IncidentsResolver (integration)', () => {
         ...mockIncident,
         title: 'New Incident',
         description: 'A new test incident description text',
-        category: 'Hardware',
       });
 
       const result = await resolver.createIncident(
-        {
-          title: 'New Incident',
-          description: 'A new test incident description text',
-          category: 'Hardware',
-        },
+        { title: 'New Incident', description: 'A new test incident description text', categoryId: 'cat-1', priorityId: 'prio-1' },
         { id: 'user-1', email: 'user@test.com', name: 'Test', role: 'USER' },
       );
 

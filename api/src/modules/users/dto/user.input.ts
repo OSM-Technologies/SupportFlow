@@ -1,46 +1,25 @@
-import { InputType, Field, PartialType } from '@nestjs/graphql';
-import { IsEmail, IsString, MinLength, IsEnum, IsOptional, IsBoolean } from 'class-validator';
-import { UserRole } from '../enums/user-role.enum';
+import { InputType, Field } from '@nestjs/graphql';
+import { IsEmail, IsString, MinLength, IsOptional, IsBoolean } from 'class-validator';
 
 @InputType()
 export class CreateUserInput {
-  @Field()
-  @IsEmail()
-  email: string;
-
-  @Field()
-  @IsString()
-  @MinLength(6)
-  password: string;
-
-  @Field()
-  @IsString()
-  @MinLength(2)
-  name: string;
-
-  @Field(() => UserRole, { defaultValue: UserRole.USER })
-  @IsEnum(UserRole)
-  @IsOptional()
-  role?: UserRole;
+  @Field() @IsEmail() email: string;
+  @Field() @IsString() @MinLength(6) password: string;
+  @Field() @IsString() @MinLength(2) name: string;
+  @Field() @IsString() roleId: string;
+  @Field({ nullable: true }) @IsString() @IsOptional() avatarStorageKey?: string;
 }
 
 @InputType()
-export class UpdateUserInput extends PartialType(CreateUserInput) {
-  @Field({ nullable: true })
-  @IsBoolean()
-  @IsOptional()
-  isActive?: boolean;
+export class UpdateUserInput {
+  @Field({ nullable: true }) @IsString() @IsOptional() email?: string;
+  @Field({ nullable: true }) @IsString() @MinLength(2) @IsOptional() name?: string;
+  @Field({ nullable: true }) @IsString() @IsOptional() roleId?: string;
+  @Field({ nullable: true }) @IsBoolean() @IsOptional() isActive?: boolean;
+  @Field({ nullable: true }) @IsString() @IsOptional() avatarStorageKey?: string;
 }
 
 @InputType()
 export class ChangePasswordInput {
-  @Field()
-  @IsString()
-  @MinLength(6)
-  currentPassword: string;
-
-  @Field()
-  @IsString()
-  @MinLength(6)
-  newPassword: string;
+  @Field() @IsString() @MinLength(6) newPassword: string;
 }

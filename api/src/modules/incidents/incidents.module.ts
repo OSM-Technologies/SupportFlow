@@ -4,9 +4,10 @@ import { IncidentsService } from './services/incidents.service';
 import { AttachmentsController } from './controllers/attachments.controller';
 import { CommentsLoader } from './loaders/comments.loader';
 import { UsersModule } from '../users/users.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [UsersModule],
+  imports: [UsersModule, NotificationsModule],
   controllers: [AttachmentsController],
   providers: [IncidentsResolver, IncidentsService, CommentsLoader],
   exports: [IncidentsService, CommentsLoader],

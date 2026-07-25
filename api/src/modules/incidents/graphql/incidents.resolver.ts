@@ -12,6 +12,7 @@ import { IncidentsService } from '../services/incidents.service';
 import { IncidentEntity } from '../entities/incident.entity';
 import { CommentEntity } from '../entities/comment.entity';
 import { IncidentEventEntity } from '../entities/incident-event.entity';
+import { IncidentAttachmentEntity } from '../entities/incident-attachment.entity';
 import {
   CreateIncidentInput,
   UpdateIncidentInput,
@@ -68,10 +69,7 @@ export class IncidentsResolver {
     @Args('limit', { type: () => Int, defaultValue: 10 }) limit: number,
     @Args('status', { type: () => String, nullable: true }) status?: string,
   ) {
-    const filter: IncidentFilterInput = {
-      createdById: user.id,
-      status,
-    };
+    const filter: IncidentFilterInput = { createdById: user.id, statusId: status };
     return this.incidentsService.findAll(page, limit, filter).then((r) => r.items);
   }
 
@@ -102,7 +100,7 @@ export class IncidentsResolver {
   @Roles('TECHNICIAN', 'ADMIN')
   updateIncidentStatus(
     @Args('id', { type: () => String }) id: string,
-    @Args('status', { type: () => IncidentStatus }) status: IncidentStatus,
+    @Args('status', { type: () => String }) status: string,
     @CurrentUser() user: CurrentUserType,
   ) {
     return this.incidentsService.updateStatus(id, status, user.id);
@@ -114,8 +112,9 @@ export class IncidentsResolver {
   assignIncident(
     @Args('id', { type: () => String }) id: string,
     @Args('technicianId', { type: () => String }) technicianId: string,
+    @CurrentUser() user: CurrentUserType,
   ) {
-    return this.incidentsService.assign(id, technicianId);
+    return this.incidentsService.assign(id, technicianId, user.id, user.role);
   }
 
   @Mutation(() => IncidentEntity)
@@ -126,11 +125,13 @@ export class IncidentsResolver {
   }
 
   @Mutation(() => CommentEntity)
-  addComment(
+  async addComment(
     @Args('input') input: CreateCommentInput,
     @CurrentUser() user: CurrentUserType,
   ) {
-    return this.incidentsService.addComment(input, user.id);
+    const comment = await this.incidentsService.addComment(input, user.id);
+    this.commentsLoader.batch.clear(input.incidentId);
+    return comment;
   }
 
   @ResolveField('createdBy', () => UserEntity)
@@ -147,6 +148,11 @@ export class IncidentsResolver {
   @ResolveField('comments', () => [CommentEntity])
   getComments(@Parent() incident: IncidentEntity): Promise<CommentDTO[]> {
     return this.commentsLoader.batch.load(incident.id);
+  }
+
+  @ResolveField('attachments', () => [IncidentAttachmentEntity])
+  getAttachments(@Parent() incident: IncidentEntity) {
+    return this.incidentsService.getAttachments(incident.id);
   }
 
   @Query(() => [IncidentEventEntity], { name: 'incidentEvents' })

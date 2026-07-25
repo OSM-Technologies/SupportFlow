@@ -2,13 +2,67 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type ActivityType {
+  actorId: String!
+  createdAt: Date!
+  id: ID!
+  incidentId: String!
+  type: String!
+}
+
+input CatInput {
+  categoryId: String
+  color: String
+  description: String
+  isActive: Boolean
+  name: String!
+  order: Int
+}
+
+type CatalogCategory {
+  description: String
+  id: ID!
+  isActive: Boolean!
+  name: String!
+  order: Float!
+}
+
+type CatalogPriority {
+  description: String
+  id: ID!
+  name: String!
+  order: Float!
+  responseTimeTarget: Float
+}
+
+type CatalogStatus {
+  description: String
+  id: ID!
+  name: String!
+  order: Float!
+}
+
+type CatalogSubcategory {
+  categoryId: String!
+  description: String
+  id: ID!
+  isActive: Boolean!
+  name: String!
+}
+
+type CatalogTag {
+  color: String
+  id: ID!
+  isActive: Boolean!
+  name: String!
+}
+
 type CategoryCount {
-  category: String!
+  categoryId: String!
   count: Int!
 }
 
 input ChangePasswordInput {
-  currentPassword: String!
   newPassword: String!
 }
 
@@ -27,17 +81,19 @@ input CreateCommentInput {
 }
 
 input CreateIncidentInput {
-  category: String!
+  categoryId: String!
   description: String!
-  priority: IncidentPriority! = MEDIUM
+  priorityId: String!
+  subcategoryId: String
   title: String!
 }
 
 input CreateUserInput {
+  avatarStorageKey: String
   email: String!
   name: String!
   password: String!
-  role: UserRole! = USER
+  roleId: String!
 }
 
 type DashboardMetrics {
@@ -55,37 +111,61 @@ type DashboardMetrics {
 """Date custom scalar type"""
 scalar Date
 
+type FeedbackType {
+  comment: String
+  createdAt: Date!
+  id: ID!
+  incidentId: String!
+  rating: Int!
+  userId: String!
+}
+
 type Incident {
   assignedTo: User
   assignedToId: String
-  category: String!
+  attachments: [IncidentAttachment!]!
+  categoryId: String!
+  closedAt: Date
   comments: [Comment!]!
   createdAt: Date!
   createdBy: User!
   createdById: String!
   description: String!
   id: ID!
-  priority: IncidentPriority!
-  status: IncidentStatus!
+  priorityId: String!
+  resolvedAt: Date
+  statusId: String!
+  subcategoryId: String
   title: String!
   updatedAt: Date!
 }
 
-input IncidentFilterInput {
-  assignedToId: String
-  category: String
-  createdById: String
-  priority: IncidentPriority
-  search: String
-  status: String
+type IncidentAttachment {
+  createdAt: Date!
+  id: ID!
+  incidentId: String!
+  mimeType: String!
+  originalName: String!
+  sizeBytes: Int!
+  storageKey: String!
 }
 
-"""Incident priorities"""
-enum IncidentPriority {
-  CRITICAL
-  HIGH
-  LOW
-  MEDIUM
+type IncidentEvent {
+  actorId: String!
+  createdAt: Date!
+  id: ID!
+  incidentId: String!
+  metadata: JSON
+  type: String!
+}
+
+input IncidentFilterInput {
+  assignedToId: String
+  categoryId: String
+  createdById: String
+  priorityId: String
+  search: String
+  statusId: String
 }
 
 input IncidentSortInput {
@@ -93,13 +173,10 @@ input IncidentSortInput {
   field: String! = "createdAt"
 }
 
-"""Incident statuses"""
-enum IncidentStatus {
-  CLOSED
-  IN_PROGRESS
-  PENDING
-  RESOLVED
-}
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
+"""
+scalar JSON
 
 type MonthCount {
   count: Int!
@@ -109,14 +186,61 @@ type MonthCount {
 type Mutation {
   addComment(input: CreateCommentInput!): Comment!
   assignIncident(id: String!, technicianId: String!): Incident!
-  changePassword(input: ChangePasswordInput!): User!
+  changePassword(id: String!, input: ChangePasswordInput!): User!
+  createCategory(input: CatInput!): CatalogCategory!
   createIncident(input: CreateIncidentInput!): Incident!
+  createOverride(input: OverrideInput!, userId: String!): OverrideInfo!
+  createPriority(input: CatInput!): CatalogPriority!
+  createRole(input: RoleInput!): RoleInfo!
+  createStatus(input: CatInput!): CatalogStatus!
+  createSubcategory(input: SubcatInput!): CatalogSubcategory!
+  createTag(input: CatInput!): CatalogTag!
   createUser(input: CreateUserInput!): User!
+  deleteRole(id: String!): Boolean!
+  markAllNotificationsRead: Boolean!
+  markNotificationRead(id: String!): Boolean!
   removeIncident(id: String!): Incident!
+  removeOverride(id: String!): Boolean!
   removeUser(id: String!): User!
+  submitFeedback(comment: String, incidentId: String!, rating: Int!): FeedbackType!
+  updateCategory(id: String!, input: CatInput!): CatalogCategory!
   updateIncident(id: String!, input: UpdateIncidentInput!): Incident!
-  updateIncidentStatus(id: String!, status: IncidentStatus!): Incident!
+  updateIncidentStatus(id: String!, status: String!): Incident!
+  updatePriority(id: String!, input: CatInput!): CatalogPriority!
+  updateRole(id: String!, input: RoleInput!): RoleInfo!
+  updateStatus(id: String!, input: CatInput!): CatalogStatus!
+  updateSubcategory(id: String!, input: CatInput!): CatalogSubcategory!
+  updateTag(id: String!, input: CatInput!): CatalogTag!
   updateUser(id: String!, input: UpdateUserInput!): User!
+}
+
+type Notification {
+  createdAt: Date!
+  id: ID!
+  message: String!
+  read: Boolean!
+  title: String!
+  type: String!
+}
+
+type OverrideInfo {
+  currentUses: Float!
+  effect: String!
+  expiresAt: Date
+  id: ID!
+  maxUses: Float
+  permissionKey: String!
+  reason: String!
+  startsAt: Date
+}
+
+input OverrideInput {
+  effect: String!
+  expiresAt: Date
+  maxUses: Int
+  permissionId: String!
+  reason: String
+  startsAt: Date
 }
 
 type PaginatedIncidentResponse {
@@ -135,20 +259,50 @@ type PaginatedUserResponse {
   totalPages: Int!
 }
 
+type PermissionInfo {
+  category: String!
+  description: String!
+  id: ID!
+  key: String!
+}
+
 type PriorityCount {
   count: Int!
-  priority: String!
+  priorityId: String!
 }
 
 type Query {
+  catalogCategories: [CatalogCategory!]!
+  catalogPriorities: [CatalogPriority!]!
+  catalogStatuses: [CatalogStatus!]!
+  catalogSubcategories(categoryId: String): [CatalogSubcategory!]!
+  catalogTags: [CatalogTag!]!
   dashboardMetrics: DashboardMetrics!
   incident(id: String!): Incident!
+  incidentEvents(incidentId: String!): [IncidentEvent!]!
+  incidentFeedback(incidentId: String!): [FeedbackType!]!
   incidents(filter: IncidentFilterInput, limit: Int! = 10, page: Int! = 1, sort: IncidentSortInput): PaginatedIncidentResponse!
   me: User!
   myIncidents(limit: Int! = 10, page: Int! = 1, status: String): [Incident!]!
+  myNotifications: [Notification!]!
+  permissions: [PermissionInfo!]!
+  recentActivity(limit: Int): [ActivityType!]!
+  resolutionByStatus: [ResolutionByStatus!]!
+  roles: [RoleInfo!]!
+  satisfactionMetrics: SatisfactionType!
   technicians: [User!]!
+  unreadNotificationCount: Int!
   user(id: String!): User!
+  userEffectivePermissions(userId: String!): [PermissionInfo!]!
+  userOverrides(userId: String!): [OverrideInfo!]!
   users(limit: Int! = 10, page: Int! = 1, role: UserRole, search: String): PaginatedUserResponse!
+  workloadBreakdown: [WorkloadItem!]!
+}
+
+type ResolutionByStatus {
+  avgDays: Float!
+  count: Int!
+  statusId: String!
 }
 
 type RoleCount {
@@ -156,9 +310,60 @@ type RoleCount {
   role: String!
 }
 
+type RoleInfo {
+  description: String!
+  id: ID!
+  isSystem: Boolean!
+  name: String!
+  permissions: [PermissionInfo!]!
+}
+
+input RoleInput {
+  description: String
+  name: String!
+  permissionIds: [String!]!
+}
+
+type SatisfactionType {
+  average: Float!
+  total: Int!
+}
+
 type StatusCount {
   count: Int!
-  status: String!
+  statusId: String!
+}
+
+type SubComment {
+  authorId: String!
+  content: String!
+  id: ID!
+  incidentId: String!
+}
+
+type SubIncidentUpdate {
+  id: ID!
+  statusId: String!
+}
+
+type SubNotification {
+  id: ID!
+  message: String!
+  read: Boolean!
+  title: String!
+  type: String!
+}
+
+input SubcatInput {
+  categoryId: String!
+  description: String
+  name: String!
+}
+
+type Subscription {
+  commentAdded: SubComment!
+  incidentUpdated: SubIncidentUpdate!
+  notificationReceived: SubNotification!
 }
 
 type TechnicianCount {
@@ -168,27 +373,31 @@ type TechnicianCount {
 
 input UpdateIncidentInput {
   assignedToId: String
-  category: String
+  categoryId: String
   description: String
-  priority: IncidentPriority
+  priorityId: String
+  statusId: String
+  subcategoryId: String
   title: String
 }
 
 input UpdateUserInput {
+  avatarStorageKey: String
   email: String
   isActive: Boolean
   name: String
-  password: String
-  role: UserRole = USER
+  roleId: String
 }
 
 type User {
+  avatarStorageKey: String
   createdAt: Date!
   email: String!
   id: ID!
   isActive: Boolean!
   name: String!
-  role: UserRole!
+  role: String!
+  roleId: String!
   updatedAt: Date!
 }
 
@@ -202,4 +411,14 @@ enum UserRole {
 type UserStats {
   byRole: [RoleCount!]!
   total: Int!
+}
+
+type WorkloadItem {
+  byStatus: [WorkloadStatusCount!]!
+  technicianId: String!
+}
+
+type WorkloadStatusCount {
+  count: Int!
+  statusId: String!
 }

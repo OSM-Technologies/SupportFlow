@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, type ChangeEvent } from 'react';
 import {
   useReactTable,
   getCoreRowModel,
@@ -6,7 +6,9 @@ import {
   flexRender,
   type PaginationState,
 } from '@tanstack/react-table';
-import { useUsers, useCreateUser, useUpdateUser } from '@/features/users/api/users.api';
+import { useUsersQuery, useCreateUserMutation, useUpdateUserMutation, useChangePasswordMutation } from '@/features/users/api/users.api';
+import { useQuery } from '@apollo/client/react';
+import { gql } from '@apollo/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -35,10 +37,14 @@ import {
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { Plus, Search, Pencil } from 'lucide-react';
+import { Plus, Search, Pencil, Key, Shield, Upload } from 'lucide-react';
+import { toast } from 'sonner';
+import api from '@/lib/axios';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { format } from 'date-fns';
 import type { User } from '@/features/shared/types';
 import { ROLE_LABELS, ROLE_COLORS } from '@/features/shared/constants';
+import { UserOverridesDialog } from '@/features/users/components/user-overrides-dialog';
 
 const columnHelper = createColumnHelper<User>();
 
@@ -48,18 +54,47 @@ export function UsersPage() {
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'USER' });
+  const [form, setForm] = useState<{ name: string; email: string; password: string; roleId: string; avatarStorageKey?: string }>({ name: '', email: '', password: '', roleId: '' });
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const avatarRef = useRef<HTMLInputElement>(null);
 
-  const { data, isLoading } = useUsers(
-    pagination.pageIndex + 1,
-    pagination.pageSize,
-    roleFilter !== 'all' ? roleFilter : undefined,
-    search || undefined,
-  );
-  const createUser = useCreateUser();
-  const updateUser = useUpdateUser();
+  const { data: usersData, loading: isLoading } = useUsersQuery(pagination.pageIndex + 1, pagination.pageSize, roleFilter !== 'all' ? roleFilter : undefined, search || undefined);
+  const data = (usersData as { users?: { items: User[]; total: number; totalPages: number } })?.users;
+  const [createUserMutate] = useCreateUserMutation();
+  const [updateUserMutate] = useUpdateUserMutation();
+  const [changePasswordMutate] = useChangePasswordMutation();
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [overrideUser, setOverrideUser] = useState<User | null>(null);
+  const [passwordTarget, setPasswordTarget] = useState<User | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+
+  const { data: rolesData } = useQuery(gql`query { roles { id name description } }`, { fetchPolicy: 'cache-and-network' });
+  const roles = (rolesData as { roles?: Array<{ id: string; name: string; description: string }> })?.roles ?? [];
 
   const columns = [
+    columnHelper.display({
+      id: 'avatar',
+      header: '',
+      cell: (info) => {
+        const avatarKey = info.row.original.avatarStorageKey;
+        const initials = info.row.original.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) ?? '?';
+        const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+        return (
+          <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
+            {avatarKey ? (
+              <img src={`${apiUrl}/users/${info.row.original.id}/avatar`}
+                alt={info.row.original.name}
+                className="size-full object-cover"
+              />
+            ) : (
+              <span className="text-xs text-muted-foreground">{initials}</span>
+            )}
+          </div>
+        );
+      },
+    }),
     columnHelper.accessor('name', { header: 'Nombre', cell: (info) => info.getValue() }),
     columnHelper.accessor('email', { header: 'Correo', cell: (info) => info.getValue() }),
     columnHelper.accessor('role', {
@@ -76,7 +111,7 @@ export function UsersPage() {
         <Switch
           checked={info.getValue()}
           onCheckedChange={(checked) =>
-            updateUser.mutate({ id: info.row.original.id, input: { isActive: checked } })
+            updateUserMutate({ variables: { id: info.row.original.id, input: { isActive: checked } } })
           }
         />
       ),
@@ -95,16 +130,27 @@ export function UsersPage() {
             size="icon"
             onClick={() => {
               setEditingUser(info.row.original);
-              setForm({
-                name: info.row.original.name,
-                email: info.row.original.email,
-                password: '',
-                role: info.row.original.role,
-              });
+              setForm({ name: info.row.original.name, email: info.row.original.email, password: '', roleId: info.row.original.roleId, avatarStorageKey: info.row.original.avatarStorageKey ?? '' });
+              setAvatarPreview(null);
+              setAvatarFile(null);
               setDialogOpen(true);
             }}
           >
             <Pencil className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              setPasswordTarget(info.row.original);
+              setNewPassword('');
+              setPasswordDialogOpen(true);
+            }}
+          >
+            <Key className="size-4" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => setOverrideUser(info.row.original)}>
+            <Shield className="size-4" />
           </Button>
         </div>
       ),
@@ -123,19 +169,61 @@ export function UsersPage() {
 
   const handleSave = async () => {
     if (editingUser) {
-      await updateUser.mutateAsync({ id: editingUser.id, input: form });
+      const { password: _p, ...rest } = form;
+      if (avatarFile) {
+        const key = await uploadAvatar(avatarFile, editingUser.id);
+        if (key) rest.avatarStorageKey = key;
+      }
+      await updateUserMutate({ variables: { id: editingUser.id, input: rest } });
     } else {
-      await createUser.mutateAsync(form);
+      const result = await createUserMutate({ variables: { input: { name: form.name, email: form.email, password: form.password, roleId: form.roleId } } });
+      const newUserId = (result.data as { createUser?: { id: string } })?.createUser?.id;
+      if (newUserId && avatarFile) {
+        const key = await uploadAvatar(avatarFile, newUserId);
+        if (key) {
+          await updateUserMutate({ variables: { id: newUserId, input: { avatarStorageKey: key } } });
+        }
+      }
     }
-    setDialogOpen(false);
-    setEditingUser(null);
-    setForm({ name: '', email: '', password: '', role: 'USER' });
+    setDialogOpen(false); setEditingUser(null); setForm({ name: '', email: '', password: '', roleId: '' }); setAvatarPreview(null); setAvatarFile(null);
+  };
+  const handlePasswordChange = async () => {
+    if (!passwordTarget || !newPassword) return;
+    await changePasswordMutate({ variables: { id: passwordTarget.id, input: { newPassword } } });
+    setPasswordDialogOpen(false); setPasswordTarget(null);
   };
 
   const openCreate = () => {
     setEditingUser(null);
-    setForm({ name: '', email: '', password: '', role: 'USER' });
+    setForm({ name: '', email: '', password: '', roleId: '' });
+    setAvatarPreview(null);
+    setAvatarFile(null);
     setDialogOpen(true);
+  };
+
+  const handleAvatarSelect = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { toast.error('Solo imagenes permitidas'); return; }
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
+  };
+
+  const uploadAvatar = async (file: File, userId: string): Promise<string | null> => {
+    setAvatarUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('userId', userId);
+      const res = await api.post('/users/avatar', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const key = (res.data as { avatarStorageKey: string }).avatarStorageKey;
+      return key;
+    } catch {
+      toast.error('Error al subir imagen de perfil');
+      return null;
+    } finally {
+      setAvatarUploading(false);
+    }
   };
 
   return (
@@ -174,16 +262,30 @@ export function UsersPage() {
               )}
               <div className="space-y-2">
                 <Label htmlFor="role">Rol</Label>
-                <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v ?? 'USER' })}>
-                  <SelectTrigger>
-                    <span>{ROLE_LABELS[form.role] ?? form.role}</span>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ADMIN">{ROLE_LABELS.ADMIN}</SelectItem>
-                    <SelectItem value="TECHNICIAN">{ROLE_LABELS.TECHNICIAN}</SelectItem>
-                    <SelectItem value="USER">{ROLE_LABELS.USER}</SelectItem>
-                  </SelectContent>
+                <Select value={form.roleId} onValueChange={(v) => setForm({ ...form, roleId: v ?? '' })}>
+                  <SelectTrigger><span>{roles?.find(r => r.id === form.roleId)?.name ?? 'Seleccionar rol...'}</span></SelectTrigger>
+                  <SelectContent>{roles.map(r => (<SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>))}</SelectContent>
                 </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Foto de perfil (opcional)</Label>
+                <div className="flex items-center gap-4">
+                  <div className="flex size-16 items-center justify-center overflow-hidden rounded-full bg-muted border">
+                    {avatarPreview ? (
+                      <img src={avatarPreview} alt="Avatar preview" className="size-full object-cover" />
+                    ) : (
+                      <Upload className="size-6 text-muted-foreground" />
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <input ref={avatarRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarSelect} />
+                    <Button type="button" variant="outline" size="sm" disabled={avatarUploading}
+                      onClick={() => avatarRef.current?.click()}>
+                      {avatarUploading ? 'Subiendo...' : 'Seleccionar imagen'}
+                    </Button>
+                    <p className="mt-1 text-xs text-muted-foreground">Max 5 MB. JPG, PNG, GIF, WebP</p>
+                  </div>
+                </div>
               </div>
               <Button className="w-full" onClick={handleSave}>
                 {editingUser ? 'Guardar Cambios' : 'Crear Usuario'}
@@ -244,7 +346,7 @@ export function UsersPage() {
               <TableBody>
                 {table.getRowModel().rows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                    <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
                       No se encontraron usuarios
                     </TableCell>
                   </TableRow>
@@ -291,6 +393,33 @@ export function UsersPage() {
           </div>
         </>
       )}
+
+      <Dialog open={passwordDialogOpen} onOpenChange={setPasswordDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cambiar Contrasena</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <p className="text-sm text-muted-foreground">
+              Usuario: {passwordTarget?.name} ({passwordTarget?.email})
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="newPassword">Nueva contrasena</Label>
+              <Input
+                id="newPassword"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimo 6 caracteres"
+              />
+            </div>
+            <Button className="w-full" onClick={handlePasswordChange} disabled={false}>
+              Cambiar Contrasena
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      {overrideUser && <UserOverridesDialog user={overrideUser} open={!!overrideUser} onOpenChange={(v) => { if (!v) setOverrideUser(null); }} />}
     </div>
   );
 }
