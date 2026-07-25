@@ -207,7 +207,7 @@ export class IncidentsService {
 
   async getAttachments(incidentId: string) {
     return this.prisma.incidentAttachment.findMany({
-      where: { incidentId, deletedAt: null },
+      where: { incidentId },
       orderBy: { createdAt: 'desc' },
     });
   }
