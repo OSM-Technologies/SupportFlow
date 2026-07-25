@@ -7,6 +7,7 @@ import { UsersService } from '../../users/services/users.service';
 import { UsersLoader } from '../../users/loaders/users.loader';
 import { CommentsLoader } from '../loaders/comments.loader';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { IncidentStatus, IncidentPriority } from '../enums/incident.enums';
 import { UserRole } from '../../users/enums/user-role.enum';
 
@@ -108,6 +109,10 @@ describe('IncidentsResolver (integration)', () => {
           useValue: {
             get: jest.fn().mockReturnValue('test-secret'),
           },
+        },
+        {
+          provide: NotificationsService,
+          useValue: { create: jest.fn().mockResolvedValue({ id: 'notif-1', type: 'TEST', title: 'T', message: 'M', read: false, createdAt: new Date() }) },
         },
       ],
     }).compile();

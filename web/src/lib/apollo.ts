@@ -1,9 +1,13 @@
-import { ApolloClient, InMemoryCache, createHttpLink, from } from '@apollo/client';
+import { ApolloClient, InMemoryCache, createHttpLink, from, split } from '@apollo/client';
 import { setContext } from '@apollo/client/link/context';
 import { onError } from '@apollo/client/link/error';
+import { GraphQLWsLink } from '@apollo/client/link/subscriptions';
+import { createClient } from 'graphql-ws';
+import { getMainDefinition } from '@apollo/client/utilities';
 import { emitSessionExpired } from '@/lib/auth-events';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const WS_URL = API_URL.replace(/^http/, 'ws');
 
 const httpLink = createHttpLink({
   uri: `${API_URL}/graphql`,
@@ -45,8 +49,27 @@ const errorLink = onError((data: any) => {
   }
 });
 
+const wsLink = new GraphQLWsLink(
+  createClient({
+    url: `${WS_URL}/graphql`,
+    connectionParams: () => {
+      const token = localStorage.getItem('accessToken');
+      return { Authorization: token ? `Bearer ${token}` : '' };
+    },
+  }),
+);
+
+const splitLink = split(
+  ({ query }) => {
+    const definition = getMainDefinition(query);
+    return definition.kind === 'OperationDefinition' && definition.operation === 'subscription';
+  },
+  wsLink,
+  from([errorLink, authLink, httpLink]),
+);
+
 export const apolloClient = new ApolloClient({
-  link: from([errorLink, authLink, httpLink]),
+  link: splitLink,
   cache: new InMemoryCache(),
   defaultOptions: {
     watchQuery: {

@@ -5,6 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { IncidentsService } from '../services/incidents.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { IncidentStatus, IncidentPriority } from '../enums/incident.enums';
 import { UserRole } from '../../users/enums/user-role.enum';
@@ -53,9 +54,7 @@ describe('IncidentsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         IncidentsService,
-        {
-          provide: PrismaService,
-          useValue: {
+        { provide: PrismaService, useValue: {
             incident: {
               findMany: jest.fn(),
               findUnique: jest.fn(),
@@ -83,6 +82,10 @@ describe('IncidentsService', () => {
               findUnique: jest.fn(),
             },
           },
+        },
+        {
+          provide: NotificationsService,
+          useValue: { create: jest.fn().mockResolvedValue({ id: 'notif-1', type: 'TEST', title: 'Test', message: 'Test', read: false, createdAt: new Date() }) },
         },
       ],
     }).compile();

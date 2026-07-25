@@ -7,7 +7,7 @@ import { UsersService } from '../users/services/users.service';
 import { UsersLoader } from '../users/loaders/users.loader';
 import { CommentsLoader } from './loaders/comments.loader';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
-
+import { NotificationsService } from '../notifications/notifications.service';
 describe('Incidents E2E Lifecycle (resolver)', () => {
   let resolver: IncidentsResolver;
   let prisma: any;
@@ -54,6 +54,7 @@ describe('Incidents E2E Lifecycle (resolver)', () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: JwtService, useValue: { verifyAsync: jest.fn(), signAsync: jest.fn().mockResolvedValue('token') } },
         { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue('test') } },
+        { provide: NotificationsService, useValue: { create: jest.fn().mockResolvedValue({ id: 'n1', type: 'TEST', title: 'T', message: 'M', read: false, createdAt: new Date() }) } },
       ],
     }).compile();
 

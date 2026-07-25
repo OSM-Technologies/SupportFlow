@@ -5,6 +5,8 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { NotificationsService } from '../../notifications/notifications.service';
+import { publishNotification, publishComment, publishIncidentUpdate } from '../../../infrastructure/graphql/pubsub';
 import {
   CreateIncidentInput,
   UpdateIncidentInput,
@@ -15,7 +17,10 @@ import {
 
 @Injectable()
 export class IncidentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async findAll(page: number, limit: number, filter?: IncidentFilterInput, sort?: IncidentSortInput) {
     const skip = (page - 1) * limit;
@@ -74,6 +79,10 @@ export class IncidentsService {
       },
     });
     await this.recordEvent(incident.id, 'CREATED', userId, {});
+    try {
+      const notif = await this.notifications.create(userId, 'INCIDENT_CREATED', 'Incidencia creada', `"${incident.title}" ha sido registrada correctamente.`);
+      publishNotification({ id: notif.id, type: notif.type, title: notif.title, message: notif.message, read: false, createdAt: notif.createdAt });
+    } catch { /* non-critical */ }
     return incident;
   }
 
@@ -147,9 +156,20 @@ export class IncidentsService {
   async addComment(input: CreateCommentInput, userId: string) {
     const incident = await this.prisma.incident.findUnique({ where: { id: input.incidentId } });
     if (!incident) throw new NotFoundException('Incident not found');
-    return this.prisma.comment.create({
+    const comment = await this.prisma.comment.create({
       data: { content: input.content, authorId: userId, incidentId: input.incidentId },
     });
+    try {
+      if (incident.createdById && userId !== incident.createdById) {
+        await this.notifications.create(incident.createdById, 'COMMENT_ADDED', 'Nuevo comentario', `Alguien comento en tu incidencia "${incident.title}".`);
+      }
+      if (incident.assignedToId && userId !== incident.assignedToId) {
+        const notif = await this.notifications.create(incident.assignedToId, 'COMMENT_ADDED', 'Nuevo comentario', `Nuevo comentario en "${incident.title}".`);
+        publishNotification({ id: notif.id, type: notif.type, title: notif.title, message: notif.message, read: false, createdAt: notif.createdAt });
+      }
+      publishComment({ id: comment.id, content: comment.content, authorId: userId, incidentId: input.incidentId });
+    } catch { /* non-critical */ }
+    return comment;
   }
 
   async getComments(incidentId: string) {
