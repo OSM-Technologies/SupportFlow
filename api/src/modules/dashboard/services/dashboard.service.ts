@@ -15,25 +15,25 @@ export class DashboardService {
       byMonth,
       userStats,
     ] = await Promise.all([
-      this.prisma.incident.count({ where: { deletedAt: null } }),
+      this.prisma.incident.count({ where: {} }),
       this.prisma.incident.groupBy({
         by: ['statusId'],
-        where: { deletedAt: null },
+        where: {},
         _count: { statusId: true },
       }),
       this.prisma.incident.groupBy({
         by: ['priorityId'],
-        where: { deletedAt: null },
+        where: {},
         _count: { priorityId: true },
       }),
       this.prisma.incident.groupBy({
         by: ['categoryId'],
-        where: { deletedAt: null },
+        where: {},
         _count: { categoryId: true },
       }),
       this.prisma.incident.groupBy({
         by: ['assignedToId'],
-        where: { deletedAt: null },
+        where: {},
         _count: { assignedToId: true },
       }),
       this.getMonthlyStats(),
@@ -88,7 +88,7 @@ export class DashboardService {
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
     const incidents = await this.prisma.incident.findMany({
-      where: { createdAt: { gte: sixMonthsAgo }, deletedAt: null },
+      where: { createdAt: { gte: sixMonthsAgo } },
       select: { createdAt: true },
     });
 

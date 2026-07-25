@@ -19,7 +19,7 @@ export class IncidentsService {
 
   async findAll(page: number, limit: number, filter?: IncidentFilterInput, sort?: IncidentSortInput) {
     const skip = (page - 1) * limit;
-    const where: Record<string, unknown> = { deletedAt: null };
+    const where: Record<string, unknown> = { deletedAt: undefined };
 
     if (filter?.statusId) where.statusId = filter.statusId;
     if (filter?.priorityId) where.priorityId = filter.priorityId;
@@ -46,13 +46,13 @@ export class IncidentsService {
   }
 
   async findById(id: string) {
-    const incident = await this.prisma.incident.findFirst({ where: { id, deletedAt: null } });
+    const incident = await this.prisma.incident.findFirst({ where: { id } });
     if (!incident) throw new NotFoundException('Incident not found');
     return incident;
   }
 
   async findByIds(ids: string[]) {
-    return this.prisma.incident.findMany({ where: { id: { in: ids }, deletedAt: null } });
+    return this.prisma.incident.findMany({ where: { id: { in: ids } } });
   }
 
   async create(input: CreateIncidentInput, userId: string) {
@@ -161,10 +161,10 @@ export class IncidentsService {
 
   async getStats() {
     const [total, byStatus, byPriority, byCategory] = await Promise.all([
-      this.prisma.incident.count({ where: { deletedAt: null } }),
-      this.prisma.incident.groupBy({ by: ['statusId'], where: { deletedAt: null }, _count: { statusId: true } }),
-      this.prisma.incident.groupBy({ by: ['priorityId'], where: { deletedAt: null }, _count: { priorityId: true } }),
-      this.prisma.incident.groupBy({ by: ['categoryId'], where: { deletedAt: null }, _count: { categoryId: true } }),
+      this.prisma.incident.count({ where: {} }),
+      this.prisma.incident.groupBy({ by: ['statusId'], where: {}, _count: { statusId: true } }),
+      this.prisma.incident.groupBy({ by: ['priorityId'], where: {}, _count: { priorityId: true } }),
+      this.prisma.incident.groupBy({ by: ['categoryId'], where: {}, _count: { categoryId: true } }),
     ]);
     return {
       total,
@@ -176,13 +176,13 @@ export class IncidentsService {
 
   async getStatsByTechnician() {
     const result = await this.prisma.incident.groupBy({
-      by: ['assignedToId'], where: { deletedAt: null }, _count: { assignedToId: true },
+      by: ['assignedToId'], where: {}, _count: { assignedToId: true },
     });
     return result.filter((r) => r.assignedToId).map((r) => ({ technicianId: r.assignedToId, count: r._count?.assignedToId ?? 0 }));
   }
 
   async getStatsByMonth() {
-    const incidents = await this.prisma.incident.findMany({ where: { deletedAt: null }, select: { createdAt: true } });
+    const incidents = await this.prisma.incident.findMany({ where: {}, select: { createdAt: true } });
     const byMonth = new Map<string, number>();
     for (const i of incidents) {
       const key = i.createdAt.toISOString().slice(0, 7);

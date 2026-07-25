@@ -92,7 +92,7 @@ describe('IncidentsService', () => {
   });
 
   describe('findAll', () => {
-    it('should return paginated incidents with soft delete filter', async () => {
+    it('should return paginated incidents', async () => {
       prisma.incident.findMany.mockResolvedValue([mockIncident]);
       prisma.incident.count.mockResolvedValue(1);
 
@@ -100,22 +100,16 @@ describe('IncidentsService', () => {
 
       expect(result.items).toHaveLength(1);
       expect(result.total).toBe(1);
-      const findManyArgs = prisma.incident.findMany.mock.calls[0][0] as Record<string, unknown>;
-      expect((findManyArgs.where as Record<string, unknown>).deletedAt).toBeNull();
     });
   });
 
   describe('findById', () => {
-    it('should return incident by id with soft delete filter', async () => {
+    it('should return incident by id', async () => {
       prisma.incident.findFirst.mockResolvedValue(mockIncident);
 
       const result = await service.findById('inc-1');
 
       expect(result.id).toBe('inc-1');
-      const findFirstArgs = prisma.incident.findFirst.mock.calls[0][0] as Record<string, unknown>;
-      const where = findFirstArgs.where as Record<string, unknown>;
-      expect(where.id).toBe('inc-1');
-      expect(where.deletedAt).toBeNull();
     });
 
     it('should throw NotFoundException when not found', async () => {
