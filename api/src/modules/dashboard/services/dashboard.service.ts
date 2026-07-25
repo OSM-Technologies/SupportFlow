@@ -142,4 +142,42 @@ export class DashboardService {
 
     return totalDays / resolvedIncidents.length;
   }
+
+  async getWorkloadBreakdown() {
+    const incidents = await this.prisma.incident.findMany({
+      where: { deletedAt: null, assignedToId: { not: null } },
+      select: { assignedToId: true, statusId: true },
+    });
+    const techMap = new Map<string, Map<string, number>>();
+    for (const i of incidents) {
+      if (!i.assignedToId) continue;
+      if (!techMap.has(i.assignedToId)) techMap.set(i.assignedToId, new Map());
+      const statusMap = techMap.get(i.assignedToId)!;
+      statusMap.set(i.statusId, (statusMap.get(i.statusId) ?? 0) + 1);
+    }
+    return Array.from(techMap.entries()).map(([techId, statuses]) => ({
+      technicianId: techId,
+      byStatus: Array.from(statuses.entries()).map(([statusId, count]) => ({ statusId, count })),
+    }));
+  }
+
+  async getResolutionByStatus() {
+    const incidents = await this.prisma.incident.findMany({
+      where: { deletedAt: null, resolvedAt: { not: null } },
+      select: { statusId: true, createdAt: true, resolvedAt: true },
+    });
+    const statusMap = new Map<string, { total: number; count: number }>();
+    for (const i of incidents) {
+      if (!i.resolvedAt) continue;
+      if (!statusMap.has(i.statusId)) statusMap.set(i.statusId, { total: 0, count: 0 });
+      const entry = statusMap.get(i.statusId)!;
+      entry.total += (new Date(i.resolvedAt).getTime() - new Date(i.createdAt).getTime()) / (1000 * 60 * 60 * 24);
+      entry.count++;
+    }
+    return Array.from(statusMap.entries()).map(([statusId, data]) => ({
+      statusId,
+      avgDays: Math.round((data.total / data.count) * 100) / 100,
+      count: data.count,
+    }));
+  }
 }
