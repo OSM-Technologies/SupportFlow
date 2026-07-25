@@ -1,6 +1,7 @@
 import {
   Controller, Post, Get, Param, UseGuards, UseInterceptors,
   UploadedFile, Req, Res, BadRequestException, NotFoundException, Logger,
+  StreamableFile,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -80,6 +81,7 @@ export class AttachmentsController {
   async download(
     @Param('incidentId') incidentId: string,
     @Param('attachmentId') attachmentId: string,
+    @Res({ passthrough: true }) res: Response,
   ) {
     const attachment = await this.prisma.incidentAttachment.findUnique({
       where: { id: attachmentId },
@@ -90,11 +92,15 @@ export class AttachmentsController {
     }
 
     try {
-      const url = await this.storage.getSignedUrl(attachment.storageKey, 3600);
-      const publicUrl = url.replace('http://garage:3900', 'http://localhost:3900');
-      return { url: publicUrl, originalName: attachment.originalName, mimeType: attachment.mimeType };
+      const { buffer, mimeType } = await this.storage.getObject(attachment.storageKey);
+      res.set({
+        'Content-Type': mimeType,
+        'Content-Disposition': `inline; filename="${encodeURIComponent(attachment.originalName)}"`,
+        'Content-Length': String(buffer.length),
+      });
+      return new StreamableFile(buffer);
     } catch {
-      return { url: null, originalName: attachment.originalName, mimeType: attachment.mimeType, error: 'Storage unavailable' };
+      throw new NotFoundException('File content not available');
     }
   }
 }

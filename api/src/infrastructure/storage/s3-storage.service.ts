@@ -188,4 +188,14 @@ export class S3StorageService implements StorageService, OnModuleInit {
       return false;
     }
   }
+
+  async getObject(key: string): Promise<{ buffer: Buffer; mimeType: string }> {
+    const command = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+    });
+    const response = await this.client.send(command);
+    const buffer = Buffer.from(await response.Body!.transformToByteArray());
+    return { buffer, mimeType: response.ContentType ?? 'application/octet-stream' };
+  }
 }
