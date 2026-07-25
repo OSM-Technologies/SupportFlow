@@ -74,7 +74,7 @@ export function IncidentDetailPage() {
           {events.length > 0 && (
             <Card><CardHeader><CardTitle className="text-lg">Historial de eventos</CardTitle></CardHeader>
               <CardContent>
-                <div className="relative space-y-4 before:absolute before:left-3 before:top-2 before:h-[calc(100%-16px)] before:w-px before:bg-border">
+                <div className="max-h-80 overflow-y-auto space-y-4">
                   {events.map((ev) => (
                     <div key={ev.id} className="relative flex gap-3 pl-8">
                       <div className="absolute left-1.5 top-1.5 size-3 rounded-full border-2 border-primary bg-background" />
@@ -113,7 +113,7 @@ export function IncidentDetailPage() {
         <div className="space-y-6">
           <Card><CardHeader><CardTitle className="text-lg">Estado</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              <Select value={incident.statusId} onValueChange={(v) => v && updateStatusMutate({ variables: { id: incidentId, status: v } })}>
+              <Select value={incident.statusId} onValueChange={(v) => { if (v && v !== incident.statusId) updateStatusMutate({ variables: { id: incidentId, status: v } }); }}>
                 <SelectTrigger><span>{statusMap[incident.statusId] ?? incident.statusId}</span></SelectTrigger>
                 <SelectContent>{statuses.map(s => (<SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>))}</SelectContent>
               </Select>

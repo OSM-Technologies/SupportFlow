@@ -107,6 +107,8 @@ export class IncidentsService {
     const incident = await this.prisma.incident.findUnique({ where: { id } });
     if (!incident) throw new NotFoundException('Incident not found');
 
+    if (incident.statusId === statusId) return incident;
+
     const data: Record<string, unknown> = { statusId };
     if (!incident.assignedToId) data.assignedToId = userId;
 
