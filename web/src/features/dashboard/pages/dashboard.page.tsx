@@ -1,12 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { gql } from '@apollo/client';
 import { useDashboardMetrics } from '@/features/dashboard/api/dashboard.api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend,
-  BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line,
 } from 'recharts';
 import { AlertCircle } from 'lucide-react';
 
@@ -22,6 +24,7 @@ function formatMonth(month: string): string {
 }
 
 export function DashboardPage() {
+  const [range, setRange] = useState(30);
   const { data: metricsData, loading: isLoading } = useDashboardMetrics();
   const metrics = (metricsData as { dashboardMetrics?: { totalIncidents: number; byStatus: Array<{ statusId: string; count: number }>; byPriority: Array<{ priorityId: string; count: number }>; byCategory: Array<{ categoryId: string; count: number }>; byTechnician: Array<{ technicianId: string; count: number }>; byMonth: Array<{ month: string; count: number }>; userStats: { total: number; byRole: Array<{ role: string; count: number }> }; resolutionRate: number; avgResolutionDays: number } })?.dashboardMetrics;
 
@@ -99,6 +102,21 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6 p-4">
+      <div className="flex items-center gap-4">
+        <div className="flex-1" />
+        <div className="flex items-center gap-2">
+          <Label className="text-xs text-muted-foreground">Periodo</Label>
+          <Select value={String(range)} onValueChange={(v) => setRange(Number(v))}>
+            <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="7">7 dias</SelectItem>
+              <SelectItem value="15">15 dias</SelectItem>
+              <SelectItem value="30">30 dias</SelectItem>
+              <SelectItem value="90">90 dias</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card className={`${GLASS_CARD} !border-l-4 !border-l-blue-500`}>
           <CardContent className="p-4">
@@ -247,6 +265,41 @@ export function DashboardPage() {
                   </div>
                 ))}
               </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card className={GLASS_CARD}>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Carga por Responsable</CardTitle></CardHeader>
+          <CardContent>
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={metrics.byTechnician.map((t) => ({ name: t.technicianId.slice(-6), count: t.count }))} margin={{ top: 0, right: 4, bottom: 0, left: -20 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(128,128,128,0.15)" />
+                  <XAxis dataKey="name" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis fontSize={10} tickLine={false} axisLine={false} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#a855f7" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className={GLASS_CARD}>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Volumen Mensual</CardTitle></CardHeader>
+          <CardContent>
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={monthData} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(128,128,128,0.15)" />
+                  <XAxis dataKey="name" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis fontSize={10} tickLine={false} axisLine={false} />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="count" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />
+                </LineChart>
+              </ResponsiveContainer>
             </div>
           </CardContent>
         </Card>
