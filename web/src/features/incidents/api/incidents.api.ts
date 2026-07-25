@@ -41,5 +41,10 @@ export function useUpdateStatusMutation() {
 
 export function useAddCommentMutation() {
   const client = useApolloClient();
-  return useMutation(ADD_COMMENT, { onCompleted: () => client.refetchQueries({ include: ['Incident'] }) });
+  return useMutation(ADD_COMMENT, {
+    onCompleted: () => {
+      client.refetchQueries({ include: ['Incident'] });
+      client.refetchQueries({ include: ['Incidents'] });
+    },
+  });
 }

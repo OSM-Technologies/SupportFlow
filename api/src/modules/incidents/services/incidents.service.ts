@@ -115,9 +115,17 @@ export class IncidentsService {
     return updated;
   }
 
-  async assign(id: string, technicianId: string) {
+  async assign(id: string, technicianId: string, currentUserId: string, currentUserRole: string) {
     const incident = await this.prisma.incident.findUnique({ where: { id } });
     if (!incident) throw new NotFoundException('Incident not found');
+
+    if (currentUserRole === 'TECHNICIAN') {
+      if (currentUserId !== technicianId) throw new BadRequestException('You can only assign incidents to yourself');
+      if (incident.assignedToId && incident.assignedToId !== currentUserId) {
+        throw new BadRequestException('Incident is already assigned to another technician');
+      }
+      if (incident.assignedToId === currentUserId) throw new BadRequestException('Incident is already assigned to you');
+    }
 
     const technician = await this.prisma.user.findUnique({ where: { id: technicianId }, include: { roleRel: true } });
     if (!technician || !technician.isActive) throw new BadRequestException('Technician not found');

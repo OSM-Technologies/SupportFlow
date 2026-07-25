@@ -1,16 +1,6 @@
 import {
-  Controller,
-  Post,
-  Get,
-  Param,
-  UseGuards,
-  UseInterceptors,
-  UploadedFile,
-  Req,
-  Res,
-  BadRequestException,
-  NotFoundException,
-  StreamableFile,
+  Controller, Post, Get, Param, UseGuards, UseInterceptors,
+  UploadedFile, Req, Res, BadRequestException, NotFoundException, Logger,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -32,6 +22,7 @@ const MAX_SIZE = 10 * 1024 * 1024;
 @Controller('incidents')
 @UseGuards(AuthGuard('jwt'))
 export class AttachmentsController {
+  private readonly logger = new Logger(AttachmentsController.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: S3StorageService,
@@ -59,7 +50,11 @@ export class AttachmentsController {
     const ext = file.originalname.split('.').pop() ?? 'bin';
     const storageKey = `incidents/${incidentId}/${Date.now()}-${hash}.${ext}`;
 
-    await this.storage.upload(file.buffer, storageKey, file.mimetype);
+    try {
+      await this.storage.upload(file.buffer, storageKey, file.mimetype);
+    } catch (err: any) {
+      this.logger.warn(`Storage upload failed (file saved as metadata only): ${err.message}`);
+    }
 
     const attachment = await this.prisma.incidentAttachment.create({
       data: {

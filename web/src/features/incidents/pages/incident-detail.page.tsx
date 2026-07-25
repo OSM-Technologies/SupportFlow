@@ -75,7 +75,14 @@ export function IncidentDetailPage() {
                     <div key={ev.id} className="relative flex gap-3 pl-8">
                       <div className="absolute left-1.5 top-1.5 size-3 rounded-full border-2 border-primary bg-background" />
                       <div className="flex-1"><p className="text-sm font-medium">{eventLabel[ev.type] ?? ev.type}</p>
-                        {ev.metadata && Object.keys(ev.metadata).length > 0 && <p className="text-xs text-muted-foreground">{JSON.stringify(ev.metadata)}</p>}
+                        {ev.metadata && Object.keys(ev.metadata).length > 0 && (
+                          <p className="text-xs text-muted-foreground">
+                            {Object.entries(ev.metadata as Record<string, unknown>).map(([k, v]) => {
+                              const resolved = statusMap[String(v)] ?? priorityMap[String(v)] ?? categoryMap[String(v)] ?? String(v);
+                              return `${k}: ${resolved}`;
+                            }).join(' → ')}
+                          </p>
+                        )}
                         <p className="text-xs text-muted-foreground">{format(new Date(ev.createdAt), 'dd/MM/yyyy HH:mm')}</p>
                       </div>
                     </div>

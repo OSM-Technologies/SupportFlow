@@ -111,8 +111,9 @@ export class IncidentsResolver {
   assignIncident(
     @Args('id', { type: () => String }) id: string,
     @Args('technicianId', { type: () => String }) technicianId: string,
+    @CurrentUser() user: CurrentUserType,
   ) {
-    return this.incidentsService.assign(id, technicianId);
+    return this.incidentsService.assign(id, technicianId, user.id, user.role);
   }
 
   @Mutation(() => IncidentEntity)
