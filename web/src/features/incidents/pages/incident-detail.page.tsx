@@ -14,6 +14,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ArrowLeft, Send, Paperclip } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { useMutation } from '@apollo/client/react';
 import api from '@/lib/axios';
 import type { Incident } from '@/features/shared/types';
 import { StarRating } from '@/components/ui/star-rating';
@@ -26,6 +27,8 @@ export function IncidentDetailPage() {
   const [updateStatusMutate] = useUpdateStatusMutation();
   const [addCommentMutate, { loading: commentLoading }] = useAddCommentMutation();
   const { data: eventsData } = useIncidentEvents(incidentId);
+  const [submitFeedback] = useMutation(gql`mutation SubmitFeedback($incidentId: String!, $rating: Int!, $comment: String) { submitFeedback(incidentId: $incidentId, rating: $rating, comment: $comment) { id rating } }`);
+  const [feedbackRating, setFeedbackRating] = useState(0);
   const [comment, setComment] = useState('');
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -156,7 +159,13 @@ export function IncidentDetailPage() {
           <Card><CardHeader><CardTitle className="text-lg">Satisfaccion</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               <p className="text-sm text-muted-foreground">Califica la resolucion de esta incidencia</p>
-              <StarRating rating={0} onRate={(r) => toast.success(`Calificacion ${r} de 5 registrada`)} />
+              <StarRating rating={feedbackRating} onRate={async (r) => {
+                setFeedbackRating(r);
+                try {
+                  await submitFeedback({ variables: { incidentId, rating: r } });
+                  toast.success(`Calificacion ${r} de 5 registrada`);
+                } catch { toast.error('Error al guardar calificacion'); }
+              }} />
             </CardContent>
           </Card>
         </div>

@@ -38,6 +38,11 @@ export function DashboardPage() {
   const priorityMap = useMemo(() => { const m: Record<string, string> = {}; priorities.forEach(p => { m[p.id] = p.name }); return m; }, [priorities]);
   const catMap = useMemo(() => { const m: Record<string, string> = {}; cats.forEach(c => { m[c.id] = c.name }); return m; }, [cats]);
 
+  const { data: satData } = useQuery(gql`query { satisfactionMetrics { average total } }`, { fetchPolicy: 'cache-and-network' });
+  const satisfaction = (satData as { satisfactionMetrics?: { average: number; total: number } })?.satisfactionMetrics;
+  const { data: actData } = useQuery(gql`query { recentActivity(limit: 8) { id type incidentId createdAt } }`, { fetchPolicy: 'cache-and-network' });
+  const activity = (actData as { recentActivity?: Array<{ id: string; type: string; incidentId: string; createdAt: string }> })?.recentActivity ?? [];
+
   if (isLoading) {
     return (
       <div className="space-y-6 p-6">
@@ -327,6 +332,41 @@ export function DashboardPage() {
           </div>
         </CardContent>
       </Card>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card className={GLASS_CARD}>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Satisfaccion de Usuarios</CardTitle></CardHeader>
+          <CardContent>
+            <div className="text-center">
+              <p className="text-4xl font-bold text-amber-500">{satisfaction?.average?.toFixed(1) ?? '—'}</p>
+              <p className="text-sm text-muted-foreground">Promedio de {satisfaction?.total ?? 0} calificaciones</p>
+              <div className="mt-2 flex justify-center gap-1">
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <span key={s} className={`text-lg ${s <= (satisfaction?.average ?? 0) ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`}>★</span>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className={GLASS_CARD}>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Actividad Reciente</CardTitle></CardHeader>
+          <CardContent>
+            <div className="space-y-2 max-h-48 overflow-y-auto">
+              {activity.length === 0 && <p className="text-sm text-muted-foreground">Sin actividad reciente</p>}
+              {activity.map((a) => {
+                const labels: Record<string, string> = { CREATED: 'Incidencia creada', STATUS_CHANGED: 'Cambio de estado', ASSIGNED: 'Asignada', COMMENT_ADDED: 'Comentario agregado', RESOLVED: 'Resuelta', CLOSED: 'Cerrada' };
+                return (
+                  <div key={a.id} className="flex items-center gap-2 text-sm">
+                    <div className="size-2 rounded-full bg-primary shrink-0" />
+                    <span>{labels[a.type] ?? a.type}</span>
+                    <span className="text-xs text-muted-foreground ml-auto">{new Date(a.createdAt).toLocaleDateString()}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

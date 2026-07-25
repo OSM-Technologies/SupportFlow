@@ -48,8 +48,9 @@ model User {
   incidentEvents       IncidentEvent[]
   incidentAttachments  IncidentAttachment[]
   reports              Report[]
-  notifications        Notification[]
+  notifications       Notification[]
   auditLogs            AuditLog[]
+  incidentFeedbacks    IncidentFeedback[]
 
   roleRel Role    @relation(fields: [roleId], references: [id])
   roleId  String  @db.ObjectId
@@ -89,6 +90,7 @@ model Incident {
   events      IncidentEvent[]
   attachments IncidentAttachment[]
   incidentTags IncidentTag[]
+  incidentFeedbacks IncidentFeedback[]
 
   @@index([createdById])
   @@index([assignedToId])
