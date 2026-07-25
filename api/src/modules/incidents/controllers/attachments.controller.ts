@@ -80,7 +80,6 @@ export class AttachmentsController {
   async download(
     @Param('incidentId') incidentId: string,
     @Param('attachmentId') attachmentId: string,
-    @Res({ passthrough: false }) res: Response,
   ) {
     const attachment = await this.prisma.incidentAttachment.findUnique({
       where: { id: attachmentId },
@@ -90,7 +89,12 @@ export class AttachmentsController {
       throw new NotFoundException('Attachment not found');
     }
 
-    const url = await this.storage.getSignedUrl(attachment.storageKey, 3600);
-    res.redirect(url);
+    try {
+      const url = await this.storage.getSignedUrl(attachment.storageKey, 3600);
+      const publicUrl = url.replace('http://garage:3900', 'http://localhost:3900');
+      return { url: publicUrl, originalName: attachment.originalName, mimeType: attachment.mimeType };
+    } catch {
+      return { url: null, originalName: attachment.originalName, mimeType: attachment.mimeType, error: 'Storage unavailable' };
+    }
   }
 }

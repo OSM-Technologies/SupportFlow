@@ -42,13 +42,10 @@ export function IncidentDetailPage() {
     try {
       const res = await fetch(`${apiUrl}/incidents/${incidentId}/attachments/${attId}`, {
         headers: { Authorization: `Bearer ${token}` },
-        redirect: 'follow',
       });
-      if (res.redirected) window.open(res.url, '_blank');
-      else if (res.ok) {
-        const blob = await res.blob();
-        window.open(URL.createObjectURL(blob), '_blank');
-      }
+      const data = await res.json();
+      if (data.url) window.open(data.url, '_blank');
+      else if (data.error) toast.error(data.error);
     } catch { toast.error('Error al abrir archivo'); }
   };
 
