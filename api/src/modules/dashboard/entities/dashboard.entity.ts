@@ -68,6 +68,9 @@ export class DashboardMetrics {
   @Field(() => Int)
   totalIncidents: number;
 
+  @Field(() => Int, { nullable: true })
+  totalIncidentsDelta?: number;
+
   @Field(() => [StatusCount])
   byStatus: StatusCount[];
 
@@ -89,6 +92,21 @@ export class DashboardMetrics {
   @Field(() => Float)
   resolutionRate: number;
 
+  @Field(() => Float, { nullable: true })
+  resolutionRateDelta?: number;
+
   @Field(() => Float)
   avgResolutionDays: number;
+
+  @Field(() => [AgingBucket])
+  agingBuckets: AgingBucket[];
+}
+
+@ObjectType()
+export class AgingBucket {
+  @Field()
+  label: string;
+
+  @Field(() => Int)
+  count: number;
 }

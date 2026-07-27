@@ -55,9 +55,13 @@ export class DashboardService {
         : 0;
 
     const avgResolutionDays = await this.getAvgResolutionDays();
+    const totalIncidentsDelta = await this.getIncidentsDelta();
+    const resolutionRateDelta = await this.getResolutionRateDelta(resolvedIds);
+    const agingBuckets = await this.getAgingBuckets();
 
     return {
       totalIncidents,
+      totalIncidentsDelta: totalIncidentsDelta ?? undefined,
       byStatus: byStatus.map((s) => ({
         statusId: s.statusId,
         count: s._count?.statusId ?? 0,
@@ -79,7 +83,9 @@ export class DashboardService {
       byMonth,
       userStats,
       resolutionRate: Math.round(resolutionRate * 100) / 100,
+      resolutionRateDelta: resolutionRateDelta ?? undefined,
       avgResolutionDays: Math.round(avgResolutionDays * 100) / 100,
+      agingBuckets,
     };
   }
 
@@ -179,5 +185,109 @@ export class DashboardService {
       avgDays: Math.round((data.total / data.count) * 100) / 100,
       count: data.count,
     }));
+  }
+
+  private async getIncidentsDelta(): Promise<number | null> {
+    const now = new Date();
+    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+
+    const [thisMonthResult, lastMonthResult] = await Promise.all([
+      this.prisma.incident.aggregate({
+        where: { createdAt: { gte: thisMonthStart }, deletedAt: null },
+        _count: true,
+      }),
+      this.prisma.incident.aggregate({
+        where: { createdAt: { gte: lastMonthStart, lt: thisMonthStart }, deletedAt: null },
+        _count: true,
+      }),
+    ]);
+
+    const thisMonthCount = (thisMonthResult as any)._count ?? 0;
+    const lastMonthCount = (lastMonthResult as any)._count ?? 0;
+
+    if (lastMonthCount === 0) return thisMonthCount;
+    return ((thisMonthCount as number) - (lastMonthCount as number));
+  }
+
+  private async getResolutionRateDelta(resolvedIds: string[]): Promise<number | null> {
+    const now = new Date();
+    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+
+    const [thisTotalResult, lastTotalResult, thisResolvedResult, lastResolvedResult] =
+      await Promise.all([
+        this.prisma.incident.aggregate({
+          where: { createdAt: { gte: thisMonthStart }, deletedAt: null },
+          _count: true,
+        }),
+        this.prisma.incident.aggregate({
+          where: { createdAt: { gte: lastMonthStart, lt: thisMonthStart }, deletedAt: null },
+          _count: true,
+        }),
+        this.prisma.incident.aggregate({
+          where: {
+            createdAt: { gte: thisMonthStart },
+            statusId: { in: resolvedIds },
+            deletedAt: null,
+          },
+          _count: true,
+        }),
+        this.prisma.incident.aggregate({
+          where: {
+            createdAt: { gte: lastMonthStart, lt: thisMonthStart },
+            statusId: { in: resolvedIds },
+            deletedAt: null,
+          },
+          _count: true,
+        }),
+      ]);
+
+    const thisTotal = (thisTotalResult as any)._count ?? 0;
+    const lastTotal = (lastTotalResult as any)._count ?? 0;
+    const thisResolved = (thisResolvedResult as any)._count ?? 0;
+    const lastResolved = (lastResolvedResult as any)._count ?? 0;
+
+    const thisRate = thisTotal > 0 ? (thisResolved / thisTotal) * 100 : 0;
+    const lastRate = lastTotal > 0 ? (lastResolved / lastTotal) * 100 : 0;
+
+    return Math.round((thisRate - lastRate) * 100) / 100;
+  }
+
+  private async getAgingBuckets(): Promise<{ label: string; count: number }[]> {
+    const unresolvedStatuses = await this.prisma.status.findMany({
+      where: { name: { notIn: ['Resuelta', 'Cerrada', 'Cancelada', 'Duplicada'] } },
+      select: { id: true },
+    });
+    const unresolvedIds = unresolvedStatuses.map((s) => s.id);
+
+    const incidents = await this.prisma.incident.findMany({
+      where: { statusId: { in: unresolvedIds }, deletedAt: null },
+      select: { createdAt: true },
+    });
+
+    const now = new Date();
+    const buckets = new Map<string, number>();
+    const ranges: { label: string; min: number; max: number }[] = [
+      { label: '< 1 día', min: -1, max: 1 },
+      { label: '1-3 días', min: 1, max: 3 },
+      { label: '3-7 días', min: 3, max: 7 },
+      { label: '7-15 días', min: 7, max: 15 },
+      { label: '> 15 días', min: 15, max: Infinity },
+    ];
+
+    for (const r of ranges) buckets.set(r.label, 0);
+
+    for (const inc of incidents) {
+      const days = Math.floor((now.getTime() - inc.createdAt.getTime()) / (1000 * 60 * 60 * 24));
+      for (const r of ranges) {
+        if (days < r.max) {
+          buckets.set(r.label, (buckets.get(r.label) ?? 0) + 1);
+          break;
+        }
+      }
+    }
+
+    return ranges.map((r) => ({ label: r.label, count: buckets.get(r.label) ?? 0 }));
   }
 }

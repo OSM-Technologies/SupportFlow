@@ -10,6 +10,11 @@ type ActivityType {
   type: String!
 }
 
+type AgingBucket {
+  count: Int!
+  label: String!
+}
+
 input CatInput {
   categoryId: String
   color: String
@@ -97,6 +102,7 @@ input CreateUserInput {
 }
 
 type DashboardMetrics {
+  agingBuckets: [AgingBucket!]!
   avgResolutionDays: Float!
   byCategory: [CategoryCount!]!
   byMonth: [MonthCount!]!
@@ -104,7 +110,9 @@ type DashboardMetrics {
   byStatus: [StatusCount!]!
   byTechnician: [TechnicianCount!]!
   resolutionRate: Float!
+  resolutionRateDelta: Float
   totalIncidents: Int!
+  totalIncidentsDelta: Int
   userStats: UserStats!
 }
 
