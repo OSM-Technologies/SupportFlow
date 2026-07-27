@@ -6,25 +6,25 @@ import { CreateUserInput, UpdateUserInput, ChangePasswordInput } from '../dto/us
 import { UserRole } from '../enums/user-role.enum';
 import { PaginatedResponse } from '../../../infrastructure/graphql/types/paginated.type';
 import { GqlAuthGuard } from '../../../infrastructure/graphql/guards/gql-auth.guard';
-import { RolesGuard } from '../../../infrastructure/graphql/guards/roles.guard';
-import { Roles } from '../../../infrastructure/graphql/decorators/roles.decorator';
+import { PermissionGuard } from '../../../infrastructure/graphql/guards/permission.guard';
+import { RequirePermission } from '../../../infrastructure/graphql/decorators/permission.decorator';
 import { CurrentUser } from '../../../infrastructure/graphql/decorators/current-user.decorator';
 
 const PaginatedUserResponse = PaginatedResponse(UserEntity, 'User');
 
 @Resolver(() => UserEntity)
-@UseGuards(GqlAuthGuard)
+@UseGuards(GqlAuthGuard, PermissionGuard)
 export class UsersResolver {
   constructor(private readonly usersService: UsersService) {}
 
   @Query(() => [UserEntity], { name: 'technicians' })
+  @RequirePermission('incidents:assign')
   getTechnicians() {
     return this.usersService.getTechnicians();
   }
 
   @Query(() => PaginatedUserResponse, { name: 'users' })
-  @UseGuards(RolesGuard)
-  @Roles('ADMIN')
+  @RequirePermission('users:read')
   getUsers(
     @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
     @Args('limit', { type: () => Int, defaultValue: 10 }) limit: number,
@@ -35,6 +35,7 @@ export class UsersResolver {
   }
 
   @Query(() => UserEntity, { name: 'user' })
+  @RequirePermission('users:read')
   getUser(@Args('id', { type: () => String }) id: string) {
     return this.usersService.findById(id);
   }
@@ -45,15 +46,13 @@ export class UsersResolver {
   }
 
   @Mutation(() => UserEntity)
-  @UseGuards(RolesGuard)
-  @Roles('ADMIN')
+  @RequirePermission('users:create')
   createUser(@Args('input') input: CreateUserInput) {
     return this.usersService.create(input);
   }
 
   @Mutation(() => UserEntity)
-  @UseGuards(RolesGuard)
-  @Roles('ADMIN')
+  @RequirePermission('users:update')
   updateUser(
     @Args('id', { type: () => String }) id: string,
     @Args('input') input: UpdateUserInput,
@@ -71,8 +70,7 @@ export class UsersResolver {
   }
 
   @Mutation(() => UserEntity)
-  @UseGuards(RolesGuard)
-  @Roles('ADMIN')
+  @RequirePermission('users:delete')
   removeUser(
     @Args('id', { type: () => String }) id: string,
     @CurrentUser() currentUser: { id: string },

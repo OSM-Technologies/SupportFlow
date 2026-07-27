@@ -6,6 +6,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { PermissionsService } from '../../permissions/services/permissions.service';
 import { LoginDto } from '../dto/login.dto';
 import { RefreshTokenDto } from '../dto/refresh-token.dto';
 import { TokenResponse } from '../types/auth.types';
@@ -17,6 +18,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly permissionsService: PermissionsService,
   ) {}
 
   async login(dto: LoginDto): Promise<TokenResponse> {
@@ -77,6 +79,8 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
+    const permissions = await this.permissionsService.getEffectivePermissions(userId);
+
     return {
       id: user.id,
       email: user.email,
@@ -87,6 +91,7 @@ export class AuthService {
       mustChangePassword: user.mustChangePassword,
       avatarStorageKey: user.avatarStorageKey,
       createdAt: user.createdAt,
+      permissions,
     };
   }
 

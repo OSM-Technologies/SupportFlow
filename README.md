@@ -166,3 +166,40 @@ Copiar `.env.example` a `.env` y ajustar:
 | IN_PROGRESS  | MEDIUM    |
 | RESOLVED     | HIGH      |
 | CLOSED       | CRITICAL  |
+
+## Permisos
+
+Cada query y mutation de GraphQL requiere un permiso granular evaluado en tiempo real
+contra la tabla `RolePermission` (y posibles `PermissionOverride` por usuario).
+
+| Permiso                | Descripcion                 | Admin | Tecnico | Usuario |
+| ---------------------- | --------------------------- | ----- | ------- | ------- |
+| `incidents:create`     | Crear incidencias           | ✅    | ✅      | ✅      |
+| `incidents:read`       | Ver incidencias             | ✅    | ✅      | ✅      |
+| `incidents:update`     | Actualizar incidencias      | ✅    | ✅      | ✅      |
+| `incidents:delete`     | Eliminar incidencias        | ✅    | ✅      | ❌      |
+| `incidents:assign`     | Asignar incidencias         | ✅    | ✅      | ❌      |
+| `incidents:change_status` | Cambiar estado           | ✅    | ✅      | ❌      |
+| `incidents:resolve`    | Resolver incidencias        | ✅    | ✅      | ❌      |
+| `incidents:reopen`     | Reabrir incidencias         | ✅    | ✅      | ❌      |
+| `incidents:close`      | Cerrar incidencias          | ✅    | ✅      | ❌      |
+| `incidents:comment`    | Comentar incidencias        | ✅    | ✅      | ✅      |
+| `users:create`         | Crear usuarios              | ✅    | ❌      | ❌      |
+| `users:read`           | Ver usuarios                | ✅    | ❌      | ❌      |
+| `users:update`         | Actualizar usuarios         | ✅    | ❌      | ❌      |
+| `users:delete`         | Eliminar usuarios           | ✅    | ❌      | ❌      |
+| `roles:read`           | Ver roles y permisos        | ✅    | ❌      | ❌      |
+| `roles:manage`         | Crear/editar/eliminar roles | ✅    | ❌      | ❌      |
+| `dashboard:read`       | Ver dashboard y metricas    | ✅    | ✅      | ❌      |
+| `reports:generate`     | Generar reportes PDF        | ✅    | ✅      | ❌      |
+| `reports:read`         | Ver reportes                | ✅    | ✅      | ❌      |
+| `settings:read`        | Ver configuracion           | ✅    | ❌      | ❌      |
+| `settings:update`      | Actualizar configuracion    | ✅    | ❌      | ❌      |
+| `catalogs:read`        | Ver catalogos               | ✅    | ✅      | ✅      |
+| `catalogs:manage`      | Gestionar catalogos         | ✅    | ❌      | ❌      |
+| `feedback:read`        | Ver feedback                | ✅    | ✅      | ✅      |
+| `feedback:submit`      | Enviar feedback             | ✅    | ✅      | ✅      |
+
+> **Nota**: Las operaciones personales (`me`, `myIncidents`, `changePassword`, `myNotifications`, `myPermissions`)
+> no requieren permiso — solo autenticacion JWT.
+> Los permisos se pueden personalizar por usuario via `PermissionOverride` (ALLOW/DENY temporal).

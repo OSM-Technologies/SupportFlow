@@ -22,8 +22,8 @@ import {
 } from '../dto/incident.input';
 import { PaginatedResponse } from '../../../infrastructure/graphql/types/paginated.type';
 import { GqlAuthGuard } from '../../../infrastructure/graphql/guards/gql-auth.guard';
-import { RolesGuard } from '../../../infrastructure/graphql/guards/roles.guard';
-import { Roles } from '../../../infrastructure/graphql/decorators/roles.decorator';
+import { PermissionGuard } from '../../../infrastructure/graphql/guards/permission.guard';
+import { RequirePermission } from '../../../infrastructure/graphql/decorators/permission.decorator';
 import { CurrentUser } from '../../../infrastructure/graphql/decorators/current-user.decorator';
 import { UsersLoader } from '../../users/loaders/users.loader';
 import { CommentsLoader } from '../loaders/comments.loader';
@@ -42,7 +42,7 @@ interface CurrentUserType {
 }
 
 @Resolver(() => IncidentEntity)
-@UseGuards(GqlAuthGuard)
+@UseGuards(GqlAuthGuard, PermissionGuard)
 export class IncidentsResolver {
   constructor(
     private readonly incidentsService: IncidentsService,
@@ -51,6 +51,7 @@ export class IncidentsResolver {
   ) {}
 
   @Query(() => PaginatedIncidentResponse, { name: 'incidents' })
+  @RequirePermission('incidents:read')
   getIncidents(
     @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
     @Args('limit', { type: () => Int, defaultValue: 10 }) limit: number,
@@ -74,11 +75,13 @@ export class IncidentsResolver {
   }
 
   @Query(() => IncidentEntity, { name: 'incident' })
+  @RequirePermission('incidents:read')
   getIncident(@Args('id', { type: () => String }) id: string) {
     return this.incidentsService.findById(id);
   }
 
   @Mutation(() => IncidentEntity)
+  @RequirePermission('incidents:create')
   createIncident(
     @Args('input') input: CreateIncidentInput,
     @CurrentUser() user: CurrentUserType,
@@ -87,6 +90,7 @@ export class IncidentsResolver {
   }
 
   @Mutation(() => IncidentEntity)
+  @RequirePermission('incidents:update')
   updateIncident(
     @Args('id', { type: () => String }) id: string,
     @Args('input') input: UpdateIncidentInput,
@@ -96,8 +100,7 @@ export class IncidentsResolver {
   }
 
   @Mutation(() => IncidentEntity)
-  @UseGuards(RolesGuard)
-  @Roles('TECHNICIAN', 'ADMIN')
+  @RequirePermission('incidents:change_status')
   updateIncidentStatus(
     @Args('id', { type: () => String }) id: string,
     @Args('status', { type: () => String }) status: string,
@@ -107,8 +110,7 @@ export class IncidentsResolver {
   }
 
   @Mutation(() => IncidentEntity)
-  @UseGuards(RolesGuard)
-  @Roles('TECHNICIAN', 'ADMIN')
+  @RequirePermission('incidents:assign')
   assignIncident(
     @Args('id', { type: () => String }) id: string,
     @Args('technicianId', { type: () => String }) technicianId: string,
@@ -118,13 +120,13 @@ export class IncidentsResolver {
   }
 
   @Mutation(() => IncidentEntity)
-  @UseGuards(RolesGuard)
-  @Roles('ADMIN')
+  @RequirePermission('incidents:delete')
   removeIncident(@Args('id', { type: () => String }) id: string) {
     return this.incidentsService.remove(id);
   }
 
   @Mutation(() => CommentEntity)
+  @RequirePermission('incidents:comment')
   async addComment(
     @Args('input') input: CreateCommentInput,
     @CurrentUser() user: CurrentUserType,
@@ -156,6 +158,7 @@ export class IncidentsResolver {
   }
 
   @Query(() => [IncidentEventEntity], { name: 'incidentEvents' })
+  @RequirePermission('incidents:read')
   getIncidentEvents(@Args('incidentId', { type: () => String }) incidentId: string) {
     return this.incidentsService.getEvents(incidentId);
   }

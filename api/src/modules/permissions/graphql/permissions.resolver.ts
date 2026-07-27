@@ -1,6 +1,8 @@
 import { Resolver, Query, Mutation, Args, Int, ID } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { GqlAuthGuard } from '../../../infrastructure/graphql/guards/gql-auth.guard';
+import { PermissionGuard } from '../../../infrastructure/graphql/guards/permission.guard';
+import { RequirePermission } from '../../../infrastructure/graphql/decorators/permission.decorator';
 import { CurrentUser } from '../../../infrastructure/graphql/decorators/current-user.decorator';
 import { ObjectType, Field, InputType } from '@nestjs/graphql';
 import { IsString, IsOptional, IsInt, IsEnum, IsArray } from 'class-validator';
@@ -39,7 +41,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 }
 
 @Resolver()
-@UseGuards(GqlAuthGuard)
+@UseGuards(GqlAuthGuard, PermissionGuard)
 export class PermissionsResolver {
   constructor(
     private readonly service: PermissionsService,
@@ -47,11 +49,13 @@ export class PermissionsResolver {
   ) {}
 
   @Query(() => [PermissionInfoType], { name: 'permissions' })
+  @RequirePermission('roles:read')
   async getPermissions() {
     return this.prisma.permission.findMany({ orderBy: { category: 'asc' } });
   }
 
   @Query(() => [RoleInfoType], { name: 'roles' })
+  @RequirePermission('roles:read')
   async getRoles() {
     const roles = await this.prisma.role.findMany({
       include: { rolePermissions: { include: { permission: true } } },
@@ -63,6 +67,7 @@ export class PermissionsResolver {
   }
 
   @Mutation(() => RoleInfoType)
+  @RequirePermission('roles:manage')
   async createRole(@Args('input') input: RoleInput) {
     const role = await this.prisma.role.create({
       data: { name: input.name, description: input.description ?? '' },
@@ -77,6 +82,7 @@ export class PermissionsResolver {
   }
 
   @Mutation(() => RoleInfoType)
+  @RequirePermission('roles:manage')
   async updateRole(@Args('id') id: string, @Args('input') input: RoleInput) {
     const role = await this.prisma.role.findUnique({ where: { id } });
     if (!role) throw new Error('Role not found');
@@ -94,6 +100,7 @@ export class PermissionsResolver {
   }
 
   @Mutation(() => Boolean)
+  @RequirePermission('roles:manage')
   async deleteRole(@Args('id') id: string) {
     const role = await this.prisma.role.findUnique({ where: { id } });
     if (!role) throw new Error('Role not found');
@@ -106,6 +113,7 @@ export class PermissionsResolver {
   }
 
   @Query(() => [OverrideInfoType], { name: 'userOverrides' })
+  @RequirePermission('roles:manage')
   async getUserOverrides(@Args('userId') userId: string) {
     const overrides = await this.prisma.permissionOverride.findMany({
       where: { userId },
@@ -119,6 +127,7 @@ export class PermissionsResolver {
   }
 
   @Mutation(() => OverrideInfoType)
+  @RequirePermission('roles:manage')
   async createOverride(@Args('userId') userId: string, @Args('input') input: OverrideInput) {
     const override = await this.prisma.permissionOverride.create({
       data: {
@@ -135,15 +144,22 @@ export class PermissionsResolver {
   }
 
   @Mutation(() => Boolean)
+  @RequirePermission('roles:manage')
   async removeOverride(@Args('id') id: string) {
     await this.prisma.permissionOverride.delete({ where: { id } });
     return true;
   }
 
   @Query(() => [PermissionInfoType], { name: 'userEffectivePermissions' })
+  @RequirePermission('roles:read')
   async getUserEffectivePermissions(@Args('userId') userId: string) {
     const keys = await this.service.getEffectivePermissions(userId);
     const permissions = await this.prisma.permission.findMany({ where: { key: { in: keys } } });
     return permissions;
+  }
+
+  @Query(() => [String], { name: 'myPermissions' })
+  async getMyPermissions(@CurrentUser() user: { id: string }) {
+    return this.service.getEffectivePermissions(user.id);
   }
 }

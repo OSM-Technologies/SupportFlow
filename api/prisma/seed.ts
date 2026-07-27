@@ -155,6 +155,10 @@ async function seedPermissions() {
     { key: 'reports:read', description: 'Ver reportes', category: 'reports' },
     { key: 'settings:read', description: 'Ver configuracion', category: 'settings' },
     { key: 'settings:update', description: 'Actualizar configuracion', category: 'settings' },
+    { key: 'catalogs:read', description: 'Ver catalogos', category: 'catalogs' },
+    { key: 'catalogs:manage', description: 'Gestionar catalogos', category: 'catalogs' },
+    { key: 'feedback:read', description: 'Ver feedback de incidencias', category: 'feedback' },
+    { key: 'feedback:submit', description: 'Enviar feedback', category: 'feedback' },
   ];
 
   for (const perm of permissions) {
@@ -186,7 +190,8 @@ async function seedRoles() {
   }
 
   const techPerms = allPermissions.filter((p) =>
-    ['incidents', 'dashboard', 'reports'].includes(p.category),
+    ['incidents', 'dashboard', 'reports', 'feedback'].includes(p.category) ||
+    p.key === 'catalogs:read',
   );
   const techRole = await prisma.role.upsert({
     where: { name: 'TECHNICIAN' },
@@ -203,7 +208,8 @@ async function seedRoles() {
   }
 
   const userPerms = allPermissions.filter((p) =>
-    ['incidents:create', 'incidents:read', 'incidents:update', 'incidents:comment'].includes(p.key),
+    ['incidents:create', 'incidents:read', 'incidents:update', 'incidents:comment',
+     'catalogs:read', 'feedback:submit', 'feedback:read'].includes(p.key),
   );
   const userRole = await prisma.role.upsert({
     where: { name: 'USER' },
