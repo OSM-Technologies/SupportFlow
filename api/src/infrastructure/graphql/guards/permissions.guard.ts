@@ -1,25 +1,29 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { GqlExecutionContext } from '@nestjs/graphql';
-import { ROLES_KEY } from '../decorators/roles.decorator';
+import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 
 @Injectable()
-export class RolesGuard implements CanActivate {
+export class PermissionsGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const requiredRoles = this.reflector.getAllAndOverride<string[]>(ROLES_KEY, [
+    const requiredPermissions = this.reflector.getAllAndOverride<string[]>(PERMISSIONS_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
 
-    if (!requiredRoles) {
+    if (!requiredPermissions || requiredPermissions.length === 0) {
       return true;
     }
 
     const ctx = GqlExecutionContext.create(context);
     const { user } = ctx.getContext().req;
 
-    return requiredRoles.some((role) => user?.role === role);
+    if (!user || !user.permissions) {
+      return false;
+    }
+
+    return requiredPermissions.some((permission) => user.permissions.includes(permission));
   }
 }

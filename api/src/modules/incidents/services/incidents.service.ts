@@ -96,14 +96,14 @@ export class IncidentsService {
     return incident;
   }
 
-  async update(id: string, input: UpdateIncidentInput, userId: string, userRole: string) {
+  async update(id: string, input: UpdateIncidentInput, userId: string, userPermissions: string[]) {
     const incident = await this.prisma.incident.findUnique({ where: { id } });
     if (!incident) throw new NotFoundException('Incident not found');
 
-    if (userRole === 'USER' && incident.createdById !== userId)
+    if (!userPermissions.includes('incidents:assign') && !userPermissions.includes('incidents:manage') && incident.createdById !== userId)
       throw new ForbiddenException('You can only update your own incidents');
 
-    if (userRole === 'USER' && input.assignedToId !== undefined)
+    if (!userPermissions.includes('incidents:assign') && input.assignedToId !== undefined)
       throw new ForbiddenException('You cannot change assignment');
 
     const data: Record<string, unknown> = {};
@@ -136,11 +136,11 @@ export class IncidentsService {
     return updated;
   }
 
-  async assign(id: string, technicianId: string, currentUserId: string, currentUserRole: string) {
+  async assign(id: string, technicianId: string, currentUserId: string, userPermissions: string[]) {
     const incident = await this.prisma.incident.findUnique({ where: { id } });
     if (!incident) throw new NotFoundException('Incident not found');
 
-    if (currentUserRole === 'TECHNICIAN') {
+    if (!userPermissions.includes('incidents:manage') && userPermissions.includes('incidents:assign')) {
       if (currentUserId !== technicianId) throw new BadRequestException('You can only assign incidents to yourself');
       if (incident.assignedToId && incident.assignedToId !== currentUserId) {
         throw new BadRequestException('Incident is already assigned to another technician');

@@ -40,6 +40,7 @@ interface CurrentUserType {
   email: string;
   name: string;
   role: string;
+  permissions: string[];
 }
 
 @Resolver(() => IncidentEntity)
@@ -108,7 +109,7 @@ export class IncidentsResolver {
     @Args('input') input: UpdateIncidentInput,
     @CurrentUser() user: CurrentUserType,
   ) {
-    return this.incidentsService.update(id, input, user.id, user.role);
+    return this.incidentsService.update(id, input, user.id, user.permissions);
   }
 
   @Mutation(() => IncidentEntity)
@@ -128,7 +129,7 @@ export class IncidentsResolver {
     @Args('technicianId', { type: () => String }) technicianId: string,
     @CurrentUser() user: CurrentUserType,
   ) {
-    return this.incidentsService.assign(id, technicianId, user.id, user.role);
+    return this.incidentsService.assign(id, technicianId, user.id, user.permissions);
   }
 
   @Mutation(() => IncidentEntity)

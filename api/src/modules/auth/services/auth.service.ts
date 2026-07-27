@@ -100,7 +100,8 @@ export class AuthService {
     email: string,
     role: string,
   ): Promise<TokenResponse> {
-    const payload = { sub: userId, email, role };
+    const permissions = await this.permissionsService.getEffectivePermissions(userId);
+    const payload = { sub: userId, email, role, permissions };
 
     const authCfg = this.configService.get<AuthConfig>('auth');
     const accessToken = await this.jwtService.signAsync(payload);
