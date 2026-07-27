@@ -7,6 +7,7 @@ export interface User {
   isActive: boolean;
   avatarStorageKey?: string | null;
   createdAt: string;
+  permissions: string[];
 }
 
 export interface LoginCredentials {

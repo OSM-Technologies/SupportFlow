@@ -62,7 +62,7 @@ const usersRoute = createRoute({
   beforeLoad: () => {
     const userStr = localStorage.getItem('user');
     const user = userStr ? JSON.parse(userStr) : null;
-    if (user?.role !== 'ADMIN') {
+    if (!user?.permissions?.includes('users:read')) {
       throw redirect({ to: '/' });
     }
   },
@@ -72,24 +72,52 @@ const usersRoute = createRoute({
 const reportsRoute = createRoute({
   getParentRoute: () => authenticatedLayout,
   path: '/reports',
+  beforeLoad: () => {
+    const userStr = localStorage.getItem('user');
+    const user = userStr ? JSON.parse(userStr) : null;
+    if (!user?.permissions?.includes('reports:read')) {
+      throw redirect({ to: '/' });
+    }
+  },
   component: ReportsPage,
 });
 
 const rolesRoute = createRoute({
   getParentRoute: () => authenticatedLayout,
   path: '/roles',
+  beforeLoad: () => {
+    const userStr = localStorage.getItem('user');
+    const user = userStr ? JSON.parse(userStr) : null;
+    if (!user?.permissions?.includes('roles:read')) {
+      throw redirect({ to: '/' });
+    }
+  },
   component: RolesPage,
 });
 
 const catalogsRoute = createRoute({
   getParentRoute: () => authenticatedLayout,
   path: '/catalogs',
+  beforeLoad: () => {
+    const userStr = localStorage.getItem('user');
+    const user = userStr ? JSON.parse(userStr) : null;
+    if (!user?.permissions?.includes('catalogs:read')) {
+      throw redirect({ to: '/' });
+    }
+  },
   component: CatalogsPage,
 });
 
 const settingsRoute = createRoute({
   getParentRoute: () => authenticatedLayout,
   path: '/settings',
+  beforeLoad: () => {
+    const userStr = localStorage.getItem('user');
+    const user = userStr ? JSON.parse(userStr) : null;
+    if (!user?.permissions?.includes('settings:read')) {
+      throw redirect({ to: '/' });
+    }
+  },
   component: SettingsPage,
 });
 

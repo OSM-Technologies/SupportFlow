@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@apollo/client/react';
 import { gql } from '@apollo/client';
 import { useDashboardMetrics } from '@/features/dashboard/api/dashboard.api';
+import { useAuth } from '@/stores/auth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -19,6 +22,12 @@ function formatMonth(month: string): string {
 }
 
 export function DashboardPage() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const permissions = user?.permissions ?? [];
+  const hasDashboardRead = permissions.includes('dashboard:read');
+  const hasIncidentsRead = permissions.includes('incidents:read');
+
   const [range, setRange] = useState(30);
   const { data: metricsData, loading: isLoading } = useDashboardMetrics();
   const metrics = (metricsData as any)?.dashboardMetrics;
@@ -33,12 +42,36 @@ export function DashboardPage() {
   const priorityMap = useMemo(() => { const m: Record<string, string> = {}; priorities.forEach((p: any) => { m[p.id] = p.name }); return m; }, [priorities]);
   const catMap = useMemo(() => { const m: Record<string, string> = {}; cats.forEach((c: any) => { m[c.id] = c.name }); return m; }, [cats]);
 
-  const { data: satData } = useQuery(gql`query { satisfactionMetrics { average total } }`, { fetchPolicy: 'cache-and-network' });
+  const { data: satData } = useQuery(gql`query { satisfactionMetrics { average total } }`, { fetchPolicy: 'cache-and-network', skip: !hasDashboardRead });
   const satisfaction = (satData as any)?.satisfactionMetrics;
-  const { data: wlData } = useQuery(gql`query { workloadBreakdown { technicianId byStatus { statusId count } } }`, { fetchPolicy: 'cache-and-network' });
+  const { data: wlData } = useQuery(gql`query { workloadBreakdown { technicianId byStatus { statusId count } } }`, { fetchPolicy: 'cache-and-network', skip: !hasDashboardRead });
   const workload = (wlData as any)?.workloadBreakdown ?? [];
-  const { data: resData } = useQuery(gql`query { resolutionByStatus { statusId avgDays count } }`, { fetchPolicy: 'cache-and-network' });
+  const { data: resData } = useQuery(gql`query { resolutionByStatus { statusId avgDays count } }`, { fetchPolicy: 'cache-and-network', skip: !hasDashboardRead });
   const resolution = (resData as any)?.resolutionByStatus ?? [];
+
+  if (!hasDashboardRead) {
+    if (hasIncidentsRead) {
+      return (
+        <div className="flex flex-col items-center justify-center py-20">
+          <h2 className="text-xl font-semibold">Mis Incidencias</h2>
+          <p className="text-muted-foreground mt-2">
+            Consulta tus incidencias desde el menu de Incidencias
+          </p>
+          <Button className="mt-4" onClick={() => navigate({ to: '/incidents' })}>
+            Ver mis incidencias
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <div className="flex flex-col items-center justify-center py-20">
+        <h2 className="text-xl font-semibold">Bienvenido a SupportFlow</h2>
+        <p className="text-muted-foreground mt-2">
+          No tienes permisos para ver el dashboard
+        </p>
+      </div>
+    );
+  }
 
   if (isLoading) return (<div className="space-y-6 p-6"><Skeleton className="h-8 w-64" /><div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 4 }).map(() => (<Skeleton key={crypto.randomUUID()} className="h-28 rounded-2xl" />))}</div></div>);
   if (!metrics) return null;

@@ -40,7 +40,6 @@ import { Switch } from '@/components/ui/switch';
 import { Plus, Search, Pencil, Key, Shield, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { format } from 'date-fns';
 import type { User } from '@/features/shared/types';
 import { ROLE_LABELS, ROLE_COLORS } from '@/features/shared/constants';

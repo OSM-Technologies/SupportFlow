@@ -42,7 +42,7 @@ export const navigationConfig: NavItem[] = [
     path: '/catalogs',
     icon: ListTree,
     category: 'administration',
-    permission: 'settings:read',
+    permission: 'catalogs:read',
   },
   {
     label: 'Reportes',

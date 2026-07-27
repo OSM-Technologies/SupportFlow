@@ -50,7 +50,10 @@ export function AppLayout({ children }: AppLayoutProps) {
   const [notifOpen, setNotifOpen] = useState(false);
 
   const categorizedNav = useMemo(() => {
-    const filtered = navigationConfig.filter(() => true);
+    const userPermissions = user?.permissions ?? [];
+    const filtered = navigationConfig.filter(
+      (item) => !item.permission || userPermissions.includes(item.permission)
+    );
     const grouped = new Map<string, NavItem[]>();
     for (const item of filtered) {
       const list = grouped.get(item.category) ?? [];
@@ -62,7 +65,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       label: categoryLabels[category] ?? category,
       items,
     }));
-  }, []);
+  }, [user]);
 
   const handleLogout = async () => {
     await logout();

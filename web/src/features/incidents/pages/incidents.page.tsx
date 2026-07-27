@@ -14,7 +14,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Plus, Search, ArrowUpDown, Eye, Paperclip, X } from 'lucide-react';
+import { Plus, Search, ArrowUpDown, Eye, Paperclip, X, Table2, Clock, Columns3, GanttChart } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { IncidentTimeline } from '../components/incident-timeline';
+import { IncidentKanban } from '../components/incident-kanban';
+import { IncidentGantt } from '../components/incident-gantt';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
@@ -33,6 +37,7 @@ export function IncidentsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [newIncident, setNewIncident] = useState({ title: '', description: '', categoryId: '', subcategoryId: '', priorityId: '' });
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [viewMode, setViewMode] = useState<'table' | 'timeline' | 'kanban' | 'gantt'>('table');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filter = useMemo(() => { const f: Record<string, unknown> = {}; if (search) f.search = search; if (statusFilter !== 'all') f.statusId = statusFilter; if (priorityFilter !== 'all') f.priorityId = priorityFilter; return f; }, [search, statusFilter, priorityFilter]);
@@ -89,6 +94,10 @@ export function IncidentsPage() {
   };
   const removeFile = (idx: number) => setSelectedFiles(prev => prev.filter((_, i) => i !== idx));
 
+  const handleIncidentSelect = (id: string) => {
+    navigate({ to: '/incidents/$incidentId', params: { incidentId: id } });
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -144,11 +153,69 @@ export function IncidentsPage() {
         </Select>
       </div>
 
-      {isLoading ? (<div className="space-y-2">{Array.from({ length: 5 }).map(() => (<Skeleton key={crypto.randomUUID()} className="h-12 w-full" />))}</div>) : (
-        <><div className="rounded-md border"><Table><TableHeader>{table.getHeaderGroups().map(hg => (<TableRow key={hg.id}>{hg.headers.map(h => (<TableHead key={h.id} className={h.column.getCanSort() ? 'cursor-pointer select-none' : ''} onClick={h.column.getToggleSortingHandler()}><div className="flex items-center gap-1">{h.isPlaceholder ? null : h.column.columnDef.header as string}{h.column.getIsSorted() && <ArrowUpDown className="size-3" />}</div></TableHead>))}</TableRow>))}</TableHeader>
-          <TableBody>{table.getRowModel().rows.length === 0 ? (<TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">No se encontraron incidencias</TableCell></TableRow>) : (table.getRowModel().rows.map(row => (<TableRow key={row.id}>{row.getVisibleCells().map(cell => (<TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>))}</TableRow>)))}</TableBody></Table></div>
-          <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">Mostrando {data?.items.length ?? 0} de {data?.total ?? 0} resultados</p>
-            <div className="flex items-center gap-2"><Button variant="outline" size="sm" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>Anterior</Button><span className="text-sm">Pagina {pagination.pageIndex + 1} de {data?.totalPages ?? 1}</span><Button variant="outline" size="sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>Siguiente</Button></div></div></>
+      <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as any)}>
+        <TabsList>
+          <TabsTrigger value="table" className="gap-1.5">
+            <Table2 className="size-3.5" /> Tabla
+          </TabsTrigger>
+          <TabsTrigger value="timeline" className="gap-1.5">
+            <Clock className="size-3.5" /> Timeline
+          </TabsTrigger>
+          <TabsTrigger value="kanban" className="gap-1.5">
+            <Columns3 className="size-3.5" /> Kanban
+          </TabsTrigger>
+          <TabsTrigger value="gantt" className="gap-1.5">
+            <GanttChart className="size-3.5" /> Gantt
+          </TabsTrigger>
+        </TabsList>
+
+        {isLoading ? (
+          <div className="space-y-2 mt-4">
+            {Array.from({ length: 5 }).map(() => (<Skeleton key={crypto.randomUUID()} className="h-12 w-full" />))}
+          </div>
+        ) : (
+          <>
+            <TabsContent value="table">
+              <div className="rounded-md border"><Table><TableHeader>{table.getHeaderGroups().map(hg => (<TableRow key={hg.id}>{hg.headers.map(h => (<TableHead key={h.id} className={h.column.getCanSort() ? 'cursor-pointer select-none' : ''} onClick={h.column.getToggleSortingHandler()}><div className="flex items-center gap-1">{h.isPlaceholder ? null : h.column.columnDef.header as string}{h.column.getIsSorted() && <ArrowUpDown className="size-3" />}</div></TableHead>))}</TableRow>))}</TableHeader>
+                <TableBody>{table.getRowModel().rows.length === 0 ? (<TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">No se encontraron incidencias</TableCell></TableRow>) : (table.getRowModel().rows.map(row => (<TableRow key={row.id}>{row.getVisibleCells().map(cell => (<TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>))}</TableRow>)))}</TableBody></Table></div>
+            </TabsContent>
+            <TabsContent value="timeline">
+              <IncidentTimeline
+                incidents={data?.items ?? []}
+                statusMap={statusMap}
+                priorityMap={priorityMap}
+                onSelect={handleIncidentSelect}
+              />
+            </TabsContent>
+            <TabsContent value="kanban">
+              <IncidentKanban
+                incidents={data?.items ?? []}
+                statuses={statuses ?? []}
+                priorityMap={priorityMap}
+                onSelect={handleIncidentSelect}
+              />
+            </TabsContent>
+            <TabsContent value="gantt">
+              <IncidentGantt
+                incidents={data?.items ?? []}
+                statusMap={statusMap}
+                priorityMap={priorityMap}
+                onSelect={handleIncidentSelect}
+              />
+            </TabsContent>
+          </>
+        )}
+      </Tabs>
+
+      {viewMode === 'table' && !isLoading && (
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">Mostrando {data?.items.length ?? 0} de {data?.total ?? 0} resultados</p>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>Anterior</Button>
+            <span className="text-sm">Pagina {pagination.pageIndex + 1} de {data?.totalPages ?? 1}</span>
+            <Button variant="outline" size="sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>Siguiente</Button>
+          </div>
+        </div>
       )}
     </div>
   );
