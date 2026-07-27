@@ -10,7 +10,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from 'recharts';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, TrendingUp, TrendingDown } from 'lucide-react';
+import { format } from 'date-fns';
 
 const CHART_PALETTE = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4', '#ec4899', '#84cc16', '#f97316'];
 const GLASS_CARD = 'rounded-2xl border border-white/20 bg-white/70 backdrop-blur-lg shadow-lg dark:bg-gray-900/60 dark:border-gray-700/30';
@@ -48,6 +49,8 @@ export function DashboardPage() {
   const workload = (wlData as any)?.workloadBreakdown ?? [];
   const { data: resData } = useQuery(gql`query { resolutionByStatus { statusId avgDays count } }`, { fetchPolicy: 'cache-and-network', skip: !hasDashboardRead });
   const resolution = (resData as any)?.resolutionByStatus ?? [];
+  const { data: actData } = useQuery(gql`query { recentActivity(limit: 8) { id type actorId incidentId createdAt } }`, { fetchPolicy: 'cache-and-network', skip: !hasDashboardRead });
+  const activities = (actData as any)?.recentActivity ?? [];
 
   if (!hasDashboardRead) {
     if (hasIncidentsRead) {
@@ -106,15 +109,23 @@ export function DashboardPage() {
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: 'Total', value: metrics.totalIncidents, color: 'blue' },
-          { label: 'Abiertas', value: statusData.filter((s: any) => s.name === 'Nuevo' || s.name === 'Asignado' || s.name === 'En Progreso').reduce((a: number, s: any) => a + s.value, 0), color: 'amber' },
-          { label: 'Resueltas', value: metrics.resolutionRate.toFixed(1) + '%', color: 'green' },
-          { label: 'Criticas', value: priorityData.filter((p: any) => p.name === 'Critica').reduce((a: number, p: any) => a + p.value, 0), color: 'red' },
+          { label: 'Total', value: metrics.totalIncidents, color: 'blue', delta: metrics.totalIncidentsDelta },
+          { label: 'Abiertas', value: statusData.filter((s: any) => s.name === 'Nuevo' || s.name === 'Asignado' || s.name === 'En Progreso').reduce((a: number, s: any) => a + s.value, 0), color: 'amber', delta: null },
+          { label: 'Resueltas', value: metrics.resolutionRate.toFixed(1) + '%', color: 'green', delta: metrics.resolutionRateDelta },
+          { label: 'Criticas', value: priorityData.filter((p: any) => p.name === 'Critica').reduce((a: number, p: any) => a + p.value, 0), color: 'red', delta: null },
         ].map((card) => (
           <Card key={card.label} className={`${GLASS_CARD} !border-l-4 !border-l-${card.color}-500`}>
             <CardContent className="p-4">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{card.label}</p>
-              <p className="text-3xl font-bold tabular-nums">{card.value}</p>
+              <div className="flex items-baseline gap-2 mt-1">
+                <p className="text-3xl font-bold tabular-nums">{card.value}</p>
+                {card.delta != null && card.delta !== 0 && (
+                  <span className={`flex items-center gap-0.5 text-xs font-medium ${card.delta > 0 ? 'text-green-600' : 'text-red-500'}`}>
+                    {card.delta > 0 ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}
+                    {card.delta > 0 ? '+' : ''}{card.delta}
+                  </span>
+                )}
+              </div>
             </CardContent>
           </Card>
         ))}
@@ -126,7 +137,7 @@ export function DashboardPage() {
           <CardContent>
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart><Pie data={statusData} cx="50%" cy="50%" innerRadius={40} outerRadius={70} paddingAngle={3} dataKey="value">{statusData.map((e: any) => (<Cell key={e.name} fill={e.color} />))}</Pie><Tooltip /><Legend iconSize={8} /></PieChart>
+                <PieChart><Pie data={statusData} cx="50%" cy="50%" innerRadius={55} outerRadius={75} paddingAngle={3} dataKey="value">{statusData.map((e: any) => (<Cell key={e.name} fill={e.color} />))}</Pie><Tooltip /><Legend iconSize={8} /></PieChart>
               </ResponsiveContainer>
             </div>
           </CardContent>
@@ -149,18 +160,30 @@ export function DashboardPage() {
 
         <Card className={GLASS_CARD}>
           <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Satisfaccion</CardTitle></CardHeader>
-          <CardContent>
-            <div className="h-56">
+          <CardContent className="flex flex-col items-center">
+            <div className="h-36 w-full relative">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={[{ name: 'Promedio', value: satisfaction?.average ?? 0 }, { name: 'Total', value: satisfaction?.total ?? 0 }]} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(128,128,128,0.15)" />
-                  <XAxis dataKey="name" fontSize={10} tickLine={false} axisLine={false} />
-                  <YAxis fontSize={10} tickLine={false} axisLine={false} domain={[0, 5]} />
-                  <Tooltip />
-                  <Line type="monotone" dataKey="value" stroke="#f59e0b" strokeWidth={2} dot={{ r: 6, fill: '#f59e0b' }} />
-                </LineChart>
+                <PieChart>
+                  <Pie
+                    data={[{ name: 'Rating', value: satisfaction?.average ?? 0 }, { name: 'Resto', value: 5 - (satisfaction?.average ?? 0) }]}
+                    cx="50%"
+                    cy="80%"
+                    startAngle={180}
+                    endAngle={0}
+                    innerRadius={55}
+                    outerRadius={75}
+                    dataKey="value"
+                  >
+                    <Cell fill="#f59e0b" />
+                    <Cell fill="#e5e7eb" />
+                  </Pie>
+                </PieChart>
               </ResponsiveContainer>
+              <div className="absolute inset-0 flex items-end justify-center pb-2">
+                <span className="text-2xl font-bold">{satisfaction?.average?.toFixed(1) ?? '0.0'} ★</span>
+              </div>
             </div>
+            <p className="text-xs text-muted-foreground mt-2">{satisfaction?.total ?? 0} calificaciones totales</p>
           </CardContent>
         </Card>
       </div>
@@ -237,12 +260,46 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      <Card className={GLASS_CARD}>
-        <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Actividad Reciente</CardTitle></CardHeader>
-        <CardContent>
-          <div className="text-center"><p className="text-sm text-muted-foreground">Satisfaccion promedio: {satisfaction?.average?.toFixed(1) ?? '—'} ★ de {satisfaction?.total ?? 0} calificaciones</p></div>
-        </CardContent>
-      </Card>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card className={GLASS_CARD}>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Antiguedad de Incidencias</CardTitle></CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={metrics.agingBuckets ?? []} layout="vertical" margin={{ top: 0, right: 4, bottom: 0, left: 48 }}>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(128,128,128,0.15)" />
+                  <XAxis type="number" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis dataKey="label" type="category" fontSize={10} tickLine={false} axisLine={false} />
+                  <Tooltip />
+                  <Bar dataKey="count" radius={[0, 4, 4, 0]} maxBarSize={28}>{(metrics.agingBuckets ?? []).map((_: any, i: number) => (<Cell key={i} fill={CHART_PALETTE[i % CHART_PALETTE.length]} />))}</Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className={GLASS_CARD}>
+          <CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Actividad Reciente</CardTitle></CardHeader>
+          <CardContent>
+            <div className="h-64 overflow-y-auto">
+              {activities.length === 0 ? (
+                <p className="py-12 text-center text-sm text-muted-foreground">Sin actividad reciente</p>
+              ) : (
+                <div className="relative ml-2 border-l-2 border-muted pl-6 space-y-4">
+                  {activities.map((a: any) => (
+                    <div key={a.id} className="relative">
+                      <div className="absolute -left-[1.6rem] top-1.5 size-2 rounded-full bg-primary" />
+                      <p className="text-xs font-medium">{a.type}</p>
+                      <p className="text-[10px] text-muted-foreground">Incidencia {a.incidentId.slice(-8)}</p>
+                      <p className="text-[10px] text-muted-foreground">{format(new Date(a.createdAt), 'dd/MM HH:mm')}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
