@@ -3,22 +3,23 @@ import { useNavigate } from '@tanstack/react-router';
 import { useReactTable, getCoreRowModel, getFilteredRowModel, getSortedRowModel, createColumnHelper, flexRender, type SortingState, type PaginationState, type ColumnFiltersState } from '@tanstack/react-table';
 import { useIncidentsQuery, useCreateIncidentMutation } from '@/features/incidents/api/incidents.api';
 import { useCategories, usePriorities } from '@/features/catalogs/api/catalogs.api';
-import { useQuery } from '@apollo/client/react';
+import { useQuery, useMutation, useApolloClient } from '@apollo/client/react';
 import { gql } from '@apollo/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Search, ArrowUpDown, Eye, Paperclip, X, Table2, Clock, Columns3, GanttChart } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { IncidentTimeline } from '../components/incident-timeline';
 import { IncidentKanban } from '../components/incident-kanban';
 import { IncidentGantt } from '../components/incident-gantt';
+import { FilterPopover } from '../components/filter-popover';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { useAuth } from '@/stores/auth';
@@ -33,8 +34,9 @@ export function IncidentsPage() {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [priorityFilter, setPriorityFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [priorityFilter, setPriorityFilter] = useState<string[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [newIncident, setNewIncident] = useState({ title: '', description: '', categoryId: '', subcategoryId: '', priorityId: '' });
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -43,16 +45,18 @@ export function IncidentsPage() {
   const { user } = useAuth();
   const hasIncidentsRead = user?.permissions?.includes('incidents:read') ?? true;
 
-  const filter = useMemo(() => { const f: Record<string, unknown> = {}; if (search) f.search = search; if (statusFilter !== 'all') f.statusId = statusFilter; if (priorityFilter !== 'all') f.priorityId = priorityFilter; return f; }, [search, statusFilter, priorityFilter]);
+  const filter = useMemo(() => { const f: Record<string, unknown> = {}; if (search) f.search = search; if (statusFilter.length > 0) f.statusIds = statusFilter; if (priorityFilter.length > 0) f.priorityIds = priorityFilter; if (categoryFilter.length > 0) f.categoryIds = categoryFilter; return f; }, [search, statusFilter, priorityFilter, categoryFilter]);
   const sort = useMemo(() => sorting.length > 0 ? { field: sorting[0].id, direction: sorting[0].desc ? 'desc' : 'asc' } : undefined, [sorting]);
 
   const { data: queryData, loading: incidentsLoading } = useIncidentsQuery(pagination.pageIndex + 1, pagination.pageSize, filter, sort);
   const { data: myData, loading: myLoading } = useQuery(gql`query MyIncidents($page: Int!, $limit: Int!, $status: String) { myIncidents(page: $page, limit: $limit, status: $status) { id title description categoryId priorityId statusId createdById assignedToId createdAt updatedAt createdBy { id name email role } assignedTo { id name email role } comments { id content authorId createdAt updatedAt } attachments { id originalName mimeType sizeBytes createdAt } } }`, {
-    variables: { page: pagination.pageIndex + 1, limit: pagination.pageSize, status: statusFilter !== 'all' ? statusFilter : null },
+    variables: { page: pagination.pageIndex + 1, limit: pagination.pageSize, status: statusFilter.length === 1 ? statusFilter[0] : null },
     skip: hasIncidentsRead || !user,
     fetchPolicy: 'cache-and-network',
   });
   const [createIncidentMutate, { loading: isCreating }] = useCreateIncidentMutation();
+  const client = useApolloClient();
+  const [updateStatusMutate] = useMutation(gql`mutation UpdateIncidentStatus($id: String!, $status: String!) { updateIncidentStatus(id: $id, status: $status) { id statusId updatedAt } }`);
   const effectiveLoading = incidentsLoading || myLoading;
   const { data: catData } = useCategories();
   const { data: prData } = usePriorities();
@@ -112,6 +116,29 @@ export function IncidentsPage() {
     navigate({ to: '/incidents/$incidentId', params: { incidentId: id } });
   };
 
+  const handleStatusChange = async (incidentId: string, newStatusId: string) => {
+    const prev = data?.items ?? [];
+    const optimisticItems = prev.map((inc: Incident) =>
+      inc.id === incidentId ? { ...inc, statusId: newStatusId } : inc,
+    );
+
+    client.cache.modify({
+      fields: {
+        incidents(existing: any) {
+          return { ...existing, items: optimisticItems };
+        },
+      },
+    });
+
+    try {
+      await updateStatusMutate({ variables: { id: incidentId, status: newStatusId } });
+      client.refetchQueries({ include: ['Incidents'] });
+    } catch {
+      client.refetchQueries({ include: ['Incidents'] });
+      toast.error('Error al cambiar el estado');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -156,15 +183,25 @@ export function IncidentsPage() {
       </div>
 
       <div className="flex flex-wrap gap-4">
-        <div className="relative flex-1"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" /><Input placeholder="Buscar incidencias..." className="pl-8" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
-          <SelectTrigger className="w-40">{statusFilter !== 'all' ? <span>{statusMap[statusFilter] ?? statusFilter}</span> : <SelectValue placeholder="Estado" />}</SelectTrigger>
-          <SelectContent><SelectItem value="all">Todos</SelectItem>{statuses?.map(s => (<SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>))}</SelectContent>
-        </Select>
-        <Select value={priorityFilter} onValueChange={(v) => setPriorityFilter(v ?? 'all')}>
-          <SelectTrigger className="w-40">{priorityFilter !== 'all' ? <span>{priorityMap[priorityFilter] ?? priorityFilter}</span> : <SelectValue placeholder="Prioridad" />}</SelectTrigger>
-          <SelectContent><SelectItem value="all">Todas</SelectItem>{priorities?.map(p => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}</SelectContent>
-        </Select>
+        <div className="relative flex-1 min-w-[200px]"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" /><Input placeholder="Buscar incidencias..." className="pl-8" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <FilterPopover
+          label="Estado"
+          options={statuses?.map((s: any) => ({ id: s.id, name: s.name })) ?? []}
+          selected={statusFilter}
+          onChange={setStatusFilter}
+        />
+        <FilterPopover
+          label="Prioridad"
+          options={priorities?.map((p: any) => ({ id: p.id, name: p.name })) ?? []}
+          selected={priorityFilter}
+          onChange={setPriorityFilter}
+        />
+        <FilterPopover
+          label="Categoria"
+          options={categories?.map((c: any) => ({ id: c.id, name: c.name })) ?? []}
+          selected={categoryFilter}
+          onChange={setCategoryFilter}
+        />
       </div>
 
       <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as any)}>
@@ -207,6 +244,7 @@ export function IncidentsPage() {
                 statuses={statuses ?? []}
                 priorityMap={priorityMap}
                 onSelect={handleIncidentSelect}
+                onStatusChange={handleStatusChange}
               />
             </TabsContent>
             <TabsContent value="gantt">

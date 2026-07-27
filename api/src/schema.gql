@@ -169,11 +169,17 @@ type IncidentEvent {
 
 input IncidentFilterInput {
   assignedToId: String
+  assignedToIds: [String!]
   categoryId: String
+  categoryIds: [String!]
+  createdAtFrom: String
+  createdAtTo: String
   createdById: String
   priorityId: String
+  priorityIds: [String!]
   search: String
   statusId: String
+  statusIds: [String!]
 }
 
 input IncidentSortInput {

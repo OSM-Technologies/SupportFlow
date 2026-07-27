@@ -27,15 +27,25 @@ export class IncidentsService {
     const where: Record<string, unknown> = { deletedAt: undefined };
 
     if (filter?.statusId) where.statusId = filter.statusId;
+    if (filter?.statusIds?.length) where.statusId = { in: filter.statusIds };
     if (filter?.priorityId) where.priorityId = filter.priorityId;
+    if (filter?.priorityIds?.length) where.priorityId = { in: filter.priorityIds };
     if (filter?.categoryId) where.categoryId = filter.categoryId;
+    if (filter?.categoryIds?.length) where.categoryId = { in: filter.categoryIds };
     if (filter?.createdById) where.createdById = filter.createdById;
     if (filter?.assignedToId) where.assignedToId = filter.assignedToId;
+    if (filter?.assignedToIds?.length) where.assignedToId = { in: filter.assignedToIds };
     if (filter?.search) {
       where.OR = [
         { title: { contains: filter.search, mode: 'insensitive' } },
         { description: { contains: filter.search, mode: 'insensitive' } },
       ];
+    }
+    if (filter?.createdAtFrom || filter?.createdAtTo) {
+      const createdAtFilter: Record<string, Date> = {};
+      if (filter?.createdAtFrom) createdAtFilter.gte = new Date(filter.createdAtFrom);
+      if (filter?.createdAtTo) createdAtFilter.lte = new Date(filter.createdAtTo);
+      where.createdAt = createdAtFilter;
     }
 
     const orderBy: Record<string, string> = {};

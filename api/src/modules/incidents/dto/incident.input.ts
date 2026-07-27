@@ -74,15 +74,27 @@ export class IncidentFilterInput {
   @IsOptional()
   statusId?: string;
 
+  @Field(() => [String], { nullable: true })
+  @IsOptional()
+  statusIds?: string[];
+
   @Field({ nullable: true })
   @IsString()
   @IsOptional()
   priorityId?: string;
 
+  @Field(() => [String], { nullable: true })
+  @IsOptional()
+  priorityIds?: string[];
+
   @Field({ nullable: true })
   @IsString()
   @IsOptional()
   categoryId?: string;
+
+  @Field(() => [String], { nullable: true })
+  @IsOptional()
+  categoryIds?: string[];
 
   @Field({ nullable: true })
   @IsString()
@@ -98,6 +110,20 @@ export class IncidentFilterInput {
   @IsString()
   @IsOptional()
   assignedToId?: string;
+
+  @Field(() => [String], { nullable: true })
+  @IsOptional()
+  assignedToIds?: string[];
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  createdAtFrom?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  createdAtTo?: string;
 }
 
 @InputType()
