@@ -92,6 +92,18 @@ model Incident {
   incidentTags IncidentTag[]
   incidentFeedbacks IncidentFeedback[]
 
+  slaResponseAt DateTime?
+  slaResolveAt  DateTime?
+  slaEscalated  Boolean @default(false)
+  slaBreached   Boolean @default(false)
+
+  parentIncidentId String?   @db.ObjectId
+  parentIncident   Incident? @relation("SubTasks", fields: [parentIncidentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  subTasks         Incident[] @relation("SubTasks")
+
+  relatedFrom IncidentRelation[] @relation("RelatedFrom")
+  relatedTo   IncidentRelation[] @relation("RelatedTo")
+
   @@index([createdById])
   @@index([assignedToId])
   @@index([categoryId])
@@ -449,4 +461,22 @@ model IncidentFeedback {
   @@unique([userId, incidentId])
   @@index([incidentId])
   @@map("incident_feedback")
+}
+
+model IncidentRelation {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  relationType      String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  incident          Incident @relation("RelatedFrom", fields: [incidentId], references: [id])
+  incidentId        String   @db.ObjectId
+
+  relatedIncident   Incident @relation("RelatedTo", fields: [relatedIncidentId], references: [id])
+  relatedIncidentId String   @db.ObjectId
+
+  @@index([incidentId])
+  @@index([relatedIncidentId])
+  @@unique([incidentId, relatedIncidentId])
+  @@map("incident_relations")
 }

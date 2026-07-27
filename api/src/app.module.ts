@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ConfigModule } from './infrastructure/config/config.module';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { GraphQLModule } from './infrastructure/graphql/graphql.module';
@@ -17,6 +18,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 
 @Module({
   imports: [
+    ScheduleModule.forRoot(),
     ConfigModule,
     PrismaModule,
     GraphQLModule,
