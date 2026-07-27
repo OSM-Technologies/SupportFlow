@@ -25,6 +25,11 @@ export class CreateIncidentInput {
   @IsString()
   @IsOptional()
   subcategoryId?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  projectId?: string;
 }
 
 @InputType()
@@ -65,6 +70,11 @@ export class UpdateIncidentInput {
   @IsString()
   @IsOptional()
   assignedToId?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  projectId?: string;
 }
 
 @InputType()
@@ -114,6 +124,11 @@ export class IncidentFilterInput {
   @Field(() => [String], { nullable: true })
   @IsOptional()
   assignedToIds?: string[];
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  projectId?: string;
 
   @Field({ nullable: true })
   @IsString()

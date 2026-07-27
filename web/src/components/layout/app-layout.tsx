@@ -11,11 +11,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LogOut, Menu, X, Sun, Moon, AlertCircle, Bell, Check } from 'lucide-react';
+import { LogOut, Menu, X, Sun, Moon, AlertCircle, Bell, Check, Briefcase } from 'lucide-react';
 import { useQuery, useSubscription, useMutation, useApolloClient } from '@apollo/client/react';
 import { gql } from '@apollo/client';
 import { ROLE_LABELS } from '@/features/shared/constants';
 import { useTheme } from '@/lib/theme';
+import { useProjectContext } from '@/stores/project';
 import { navigationConfig, categoryLabels } from '@/config/navigation';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
@@ -43,6 +44,7 @@ const NOTIF_SUB = gql`subscription OnNotification { notificationReceived { id ty
 export function AppLayout({ children }: AppLayoutProps) {
   const { user, logout } = useAuth();
   const { isDark, toggle: toggleTheme } = useTheme();
+  const { selectedProjectId, projects, selectProject } = useProjectContext();
   const location = useLocation();
   const navigate = useNavigate();
   const client = useApolloClient();
@@ -188,6 +190,39 @@ export function AppLayout({ children }: AppLayoutProps) {
           </Button>
 
           <div className="flex-1" />
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-8 gap-1.5 max-w-56">
+                <Briefcase className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate text-sm">
+                  {selectedProjectId
+                    ? (projects.find((p) => p.id === selectedProjectId)?.name ?? 'Proyecto')
+                    : (projects[0]?.name ?? 'Sin proyecto')}
+                </span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-64">
+              <div className="px-2 py-1.5">
+                <p className="text-xs font-semibold text-muted-foreground">Proyectos</p>
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                {projects.map((project) => (
+                  <DropdownMenuItem
+                    key={project.id}
+                    className="flex items-center justify-between"
+                    onClick={() => selectProject(project.id)}
+                  >
+                    <span className="truncate text-sm">{project.name}</span>
+                    {selectedProjectId === project.id && (
+                      <Check className="size-3.5 shrink-0 text-primary" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           <DropdownMenu open={notifOpen} onOpenChange={(v) => { setNotifOpen(v); if (v) client.refetchQueries({ include: ['MyNotifications'] }); }}>
             <DropdownMenuTrigger asChild>

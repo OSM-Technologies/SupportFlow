@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { DashboardFilterInput } from '../entities/dashboard.entity';
 
 @Injectable()
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getMetrics() {
+  async getMetrics(filter?: DashboardFilterInput) {
+    const dateWhere = this.buildCreatedAtFilter(filter);
+    const projectWhere = filter?.projectId ? { projectId: filter.projectId } : {};
+
     const [
       totalIncidents,
       byStatus,
@@ -15,28 +19,28 @@ export class DashboardService {
       byMonth,
       userStats,
     ] = await Promise.all([
-      this.prisma.incident.count({ where: {} }),
+      this.prisma.incident.count({ where: { ...dateWhere, ...projectWhere } }),
       this.prisma.incident.groupBy({
         by: ['statusId'],
-        where: {},
+        where: { ...dateWhere, ...projectWhere },
         _count: { statusId: true },
       }),
       this.prisma.incident.groupBy({
         by: ['priorityId'],
-        where: {},
+        where: { ...dateWhere, ...projectWhere },
         _count: { priorityId: true },
       }),
       this.prisma.incident.groupBy({
         by: ['categoryId'],
-        where: {},
+        where: { ...dateWhere, ...projectWhere },
         _count: { categoryId: true },
       }),
       this.prisma.incident.groupBy({
         by: ['assignedToId'],
-        where: {},
+        where: { ...dateWhere, ...projectWhere },
         _count: { assignedToId: true },
       }),
-      this.getMonthlyStats(),
+      this.getMonthlyStats(filter),
       this.getUserStats(),
     ]);
 
@@ -48,16 +52,15 @@ export class DashboardService {
     const resolved = byStatus
       .filter((s) => resolvedIds.includes(s.statusId))
       .reduce((sum, s) => sum + (s._count?.statusId ?? 0), 0);
-    const closed = resolved;
     const resolutionRate =
       totalIncidents > 0
-        ? ((resolved + closed) / totalIncidents) * 100
+        ? (resolved / totalIncidents) * 100
         : 0;
 
-    const avgResolutionDays = await this.getAvgResolutionDays();
-    const totalIncidentsDelta = await this.getIncidentsDelta();
-    const resolutionRateDelta = await this.getResolutionRateDelta(resolvedIds);
-    const agingBuckets = await this.getAgingBuckets();
+    const avgResolutionDays = await this.getAvgResolutionDays(filter);
+    const totalIncidentsDelta = await this.getIncidentsDelta(filter?.projectId);
+    const resolutionRateDelta = await this.getResolutionRateDelta(resolvedIds, filter?.projectId);
+    const agingBuckets = await this.getAgingBuckets(filter);
 
     return {
       totalIncidents,
@@ -89,12 +92,23 @@ export class DashboardService {
     };
   }
 
-  private async getMonthlyStats() {
+  private async getMonthlyStats(filter?: DashboardFilterInput) {
+    const dateFilter = this.parseDateFilter(filter);
+    const projectId = filter?.projectId;
     const sixMonthsAgo = new Date();
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
+    const startDate = dateFilter.startDate && dateFilter.startDate > sixMonthsAgo
+      ? dateFilter.startDate
+      : sixMonthsAgo;
+
+    const where: Record<string, unknown> = {
+      createdAt: { gte: startDate, ...(dateFilter.endDate ? { lte: dateFilter.endDate } : {}) },
+    };
+    if (projectId) where.projectId = projectId;
+
     const incidents = await this.prisma.incident.findMany({
-      where: { createdAt: { gte: sixMonthsAgo } },
+      where,
       select: { createdAt: true },
     });
 
@@ -126,16 +140,21 @@ export class DashboardService {
     };
   }
 
-  private async getAvgResolutionDays(): Promise<number> {
+  private async getAvgResolutionDays(filter?: DashboardFilterInput): Promise<number> {
+    const dateWhere = this.buildCreatedAtFilter(filter);
+    const projectId = filter?.projectId;
     const resolvedIds = await this.prisma.status.findMany({
       where: { name: { in: ['Resuelta', 'Cerrada'] } },
       select: { id: true },
     });
+    const where: Record<string, unknown> = {
+      statusId: { in: resolvedIds.map(s => s.id) },
+      deletedAt: null,
+      ...dateWhere,
+    };
+    if (projectId) where.projectId = projectId;
     const resolvedIncidents = await this.prisma.incident.findMany({
-      where: {
-        statusId: { in: resolvedIds.map(s => s.id) },
-        deletedAt: null,
-      },
+      where,
       select: { createdAt: true, updatedAt: true },
     });
 
@@ -149,9 +168,13 @@ export class DashboardService {
     return totalDays / resolvedIncidents.length;
   }
 
-  async getWorkloadBreakdown() {
+  async getWorkloadBreakdown(filter?: DashboardFilterInput) {
+    const dateWhere = this.buildCreatedAtFilter(filter);
+    const projectId = filter?.projectId;
+    const where: Record<string, unknown> = { deletedAt: null, assignedToId: { not: null }, ...dateWhere };
+    if (projectId) where.projectId = projectId;
     const incidents = await this.prisma.incident.findMany({
-      where: { deletedAt: null, assignedToId: { not: null } },
+      where,
       select: { assignedToId: true, statusId: true },
     });
     const techMap = new Map<string, Map<string, number>>();
@@ -167,9 +190,13 @@ export class DashboardService {
     }));
   }
 
-  async getResolutionByStatus() {
+  async getResolutionByStatus(filter?: DashboardFilterInput) {
+    const dateWhere = this.buildCreatedAtFilter(filter);
+    const projectId = filter?.projectId;
+    const where: Record<string, unknown> = { deletedAt: null, resolvedAt: { not: null }, ...dateWhere };
+    if (projectId) where.projectId = projectId;
     const incidents = await this.prisma.incident.findMany({
-      where: { deletedAt: null, resolvedAt: { not: null } },
+      where,
       select: { statusId: true, createdAt: true, resolvedAt: true },
     });
     const statusMap = new Map<string, { total: number; count: number }>();
@@ -187,18 +214,20 @@ export class DashboardService {
     }));
   }
 
-  private async getIncidentsDelta(): Promise<number | null> {
+  private async getIncidentsDelta(projectId?: string): Promise<number | null> {
     const now = new Date();
     const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
 
+    const baseProjectFilter = projectId ? { projectId } : {};
+
     const [thisMonthResult, lastMonthResult] = await Promise.all([
       this.prisma.incident.aggregate({
-        where: { createdAt: { gte: thisMonthStart }, deletedAt: null },
+        where: { createdAt: { gte: thisMonthStart }, deletedAt: null, ...baseProjectFilter },
         _count: true,
       }),
       this.prisma.incident.aggregate({
-        where: { createdAt: { gte: lastMonthStart, lt: thisMonthStart }, deletedAt: null },
+        where: { createdAt: { gte: lastMonthStart, lt: thisMonthStart }, deletedAt: null, ...baseProjectFilter },
         _count: true,
       }),
     ]);
@@ -210,19 +239,21 @@ export class DashboardService {
     return ((thisMonthCount as number) - (lastMonthCount as number));
   }
 
-  private async getResolutionRateDelta(resolvedIds: string[]): Promise<number | null> {
+  private async getResolutionRateDelta(resolvedIds: string[], projectId?: string): Promise<number | null> {
     const now = new Date();
     const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
 
+    const baseProjectFilter = projectId ? { projectId } : {};
+
     const [thisTotalResult, lastTotalResult, thisResolvedResult, lastResolvedResult] =
       await Promise.all([
         this.prisma.incident.aggregate({
-          where: { createdAt: { gte: thisMonthStart }, deletedAt: null },
+          where: { createdAt: { gte: thisMonthStart }, deletedAt: null, ...baseProjectFilter },
           _count: true,
         }),
         this.prisma.incident.aggregate({
-          where: { createdAt: { gte: lastMonthStart, lt: thisMonthStart }, deletedAt: null },
+          where: { createdAt: { gte: lastMonthStart, lt: thisMonthStart }, deletedAt: null, ...baseProjectFilter },
           _count: true,
         }),
         this.prisma.incident.aggregate({
@@ -230,6 +261,7 @@ export class DashboardService {
             createdAt: { gte: thisMonthStart },
             statusId: { in: resolvedIds },
             deletedAt: null,
+            ...baseProjectFilter,
           },
           _count: true,
         }),
@@ -238,6 +270,7 @@ export class DashboardService {
             createdAt: { gte: lastMonthStart, lt: thisMonthStart },
             statusId: { in: resolvedIds },
             deletedAt: null,
+            ...baseProjectFilter,
           },
           _count: true,
         }),
@@ -254,15 +287,20 @@ export class DashboardService {
     return Math.round((thisRate - lastRate) * 100) / 100;
   }
 
-  private async getAgingBuckets(): Promise<{ label: string; count: number }[]> {
+  private async getAgingBuckets(filter?: DashboardFilterInput): Promise<{ label: string; count: number }[]> {
+    const dateWhere = this.buildCreatedAtFilter(filter);
+    const projectId = filter?.projectId;
     const unresolvedStatuses = await this.prisma.status.findMany({
       where: { name: { notIn: ['Resuelta', 'Cerrada', 'Cancelada', 'Duplicada'] } },
       select: { id: true },
     });
     const unresolvedIds = unresolvedStatuses.map((s) => s.id);
 
+    const where: Record<string, unknown> = { statusId: { in: unresolvedIds }, deletedAt: null, ...dateWhere };
+    if (projectId) where.projectId = projectId;
+
     const incidents = await this.prisma.incident.findMany({
-      where: { statusId: { in: unresolvedIds }, deletedAt: null },
+      where,
       select: { createdAt: true },
     });
 
@@ -289,5 +327,41 @@ export class DashboardService {
     }
 
     return ranges.map((r) => ({ label: r.label, count: buckets.get(r.label) ?? 0 }));
+  }
+
+  private parseDateFilter(filter?: DashboardFilterInput): { startDate?: Date; endDate?: Date } {
+    if (!filter) return {};
+
+    if (filter.startDate || filter.endDate) {
+      return {
+        startDate: filter.startDate ? new Date(filter.startDate) : undefined,
+        endDate: filter.endDate ? new Date(filter.endDate) : undefined,
+      };
+    }
+
+    if (filter.period) {
+      const match = filter.period.match(/(\d+)/);
+      if (match) {
+        const days = parseInt(match[1], 10);
+        const endDate = new Date();
+        endDate.setHours(23, 59, 59, 999);
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - days);
+        startDate.setHours(0, 0, 0, 0);
+        return { startDate, endDate };
+      }
+    }
+
+    return {};
+  }
+
+  private buildCreatedAtFilter(filter?: DashboardFilterInput) {
+    const df = this.parseDateFilter(filter);
+    if (!df.startDate && !df.endDate) return {};
+
+    const createdAt: { gte?: Date; lte?: Date } = {};
+    if (df.startDate) createdAt.gte = df.startDate;
+    if (df.endDate) createdAt.lte = df.endDate;
+    return { createdAt };
   }
 }

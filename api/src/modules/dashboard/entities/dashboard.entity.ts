@@ -1,4 +1,5 @@
-import { ObjectType, Field, Int, Float } from '@nestjs/graphql';
+import { ObjectType, Field, Int, Float, InputType } from '@nestjs/graphql';
+import { IsOptional, IsString } from 'class-validator';
 
 @ObjectType()
 export class StatusCount {
@@ -109,4 +110,29 @@ export class AgingBucket {
 
   @Field(() => Int)
   count: number;
+}
+
+
+
+@InputType()
+export class DashboardFilterInput {
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsString()
+  period?: string;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsString()
+  startDate?: string;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsString()
+  endDate?: string;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsString()
+  projectId?: string;
 }

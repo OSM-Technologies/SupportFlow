@@ -56,6 +56,7 @@ const errorLink = onError((data: any) => {
   const networkError = data?.networkError;
   const operation = data?.operation;
   const forwardFn = data?.forward;
+  const context = operation?.getContext();
 
   const is401Error =
     graphQLErrors?.some(
@@ -63,56 +64,58 @@ const errorLink = onError((data: any) => {
     ) ||
     (networkError && 'statusCode' in networkError && (networkError as unknown as { statusCode: number }).statusCode === 401);
 
-  if (is401Error && operation && forwardFn) {
-    const storedRefreshToken = localStorage.getItem('refreshToken');
-    if (!storedRefreshToken) {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('user');
-      emitSessionExpired();
-      return;
-    }
+  if (context?._retried || !is401Error || !operation || !forwardFn) return;
 
-    if (!isRefreshing) {
-      isRefreshing = true;
+  const storedRefreshToken = localStorage.getItem('refreshToken');
+  if (!storedRefreshToken) {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+    emitSessionExpired();
+    return;
+  }
 
-      return new Observable((observer) => {
-        refreshAccessToken()
-          .then((newToken) => {
-            isRefreshing = false;
+  operation.setContext({ _retried: true });
 
-            if (newToken) {
-              resolvePendingOperations(newToken);
-              operation.setContext(({ headers = {} }: { headers?: Record<string, string> }) => ({
-                headers: { ...headers, authorization: `Bearer ${newToken}` },
-              }));
-              forwardFn(operation).subscribe(observer);
-            } else {
-              rejectPendingOperations();
-              localStorage.removeItem('accessToken');
-              localStorage.removeItem('refreshToken');
-              localStorage.removeItem('user');
-              emitSessionExpired();
-              observer.error(data?.networkError || data?.graphQLErrors?.[0]);
-            }
-          })
-          .catch((error) => {
-            isRefreshing = false;
-            rejectPendingOperations();
-            observer.error(error);
-          });
-      });
-    }
+  if (!isRefreshing) {
+    isRefreshing = true;
 
     return new Observable((observer) => {
-      pendingOperations.push((token: string) => {
-        operation.setContext(({ headers = {} }: { headers?: Record<string, string> }) => ({
-          headers: { ...headers, authorization: `Bearer ${token}` },
-        }));
-        forwardFn(operation).subscribe(observer);
-      });
+      refreshAccessToken()
+        .then((newToken) => {
+          isRefreshing = false;
+
+          if (newToken) {
+            resolvePendingOperations(newToken);
+            operation.setContext(({ headers = {} }: { headers?: Record<string, string> }) => ({
+              headers: { ...headers, authorization: `Bearer ${newToken}` },
+            }));
+            forwardFn(operation).subscribe(observer);
+          } else {
+            rejectPendingOperations();
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('refreshToken');
+            localStorage.removeItem('user');
+            emitSessionExpired();
+            observer.error(data?.networkError || data?.graphQLErrors?.[0]);
+          }
+        })
+        .catch((error) => {
+          isRefreshing = false;
+          rejectPendingOperations();
+          observer.error(error);
+        });
     });
   }
+
+  return new Observable((observer) => {
+    pendingOperations.push((token: string) => {
+      operation.setContext(({ headers = {} }: { headers?: Record<string, string> }) => ({
+        headers: { ...headers, authorization: `Bearer ${token}` },
+      }));
+      forwardFn(operation).subscribe(observer);
+    });
+  });
 });
 
 const wsLink = new GraphQLWsLink(

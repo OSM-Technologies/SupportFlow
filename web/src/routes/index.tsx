@@ -9,6 +9,7 @@ import { ReportsPage } from '@/features/reports/pages/reports.page';
 import { RolesPage } from '@/features/roles/pages/roles.page';
 import { CatalogsPage } from '@/features/catalogs/pages/catalogs.page';
 import { SettingsPage } from '@/features/settings/pages/settings.page';
+import { ProjectsPage } from '@/features/projects/pages/projects.page';
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
@@ -108,6 +109,19 @@ const catalogsRoute = createRoute({
   component: CatalogsPage,
 });
 
+const projectsRoute = createRoute({
+  getParentRoute: () => authenticatedLayout,
+  path: '/projects',
+  beforeLoad: () => {
+    const userStr = localStorage.getItem('user');
+    const user = userStr ? JSON.parse(userStr) : null;
+    if (!user?.permissions?.includes('projects:read')) {
+      throw redirect({ to: '/' });
+    }
+  },
+  component: ProjectsPage,
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => authenticatedLayout,
   path: '/settings',
@@ -131,6 +145,7 @@ const routeTree = rootRoute.addChildren([
     reportsRoute,
     rolesRoute,
     catalogsRoute,
+    projectsRoute,
     settingsRoute,
   ]),
 ]);

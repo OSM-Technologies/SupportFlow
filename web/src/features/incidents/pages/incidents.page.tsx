@@ -23,6 +23,7 @@ import { FilterPopover } from '../components/filter-popover';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { useAuth } from '@/stores/auth';
+import { useProjectContext } from '@/stores/project';
 import api from '@/lib/axios';
 import type { Incident } from '@/features/shared/types';
 
@@ -43,12 +44,13 @@ export function IncidentsPage() {
   const [viewMode, setViewMode] = useState<'table' | 'timeline' | 'kanban' | 'gantt'>('table');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { user } = useAuth();
+  const { selectedProjectId } = useProjectContext();
   const hasIncidentsRead = user?.permissions?.includes('incidents:read') ?? true;
 
-  const filter = useMemo(() => { const f: Record<string, unknown> = {}; if (search) f.search = search; if (statusFilter.length > 0) f.statusIds = statusFilter; if (priorityFilter.length > 0) f.priorityIds = priorityFilter; if (categoryFilter.length > 0) f.categoryIds = categoryFilter; return f; }, [search, statusFilter, priorityFilter, categoryFilter]);
+  const filter = useMemo(() => { const f: Record<string, unknown> = {}; if (search) f.search = search; if (statusFilter.length > 0) f.statusIds = statusFilter; if (priorityFilter.length > 0) f.priorityIds = priorityFilter; if (categoryFilter.length > 0) f.categoryIds = categoryFilter; if (selectedProjectId) f.projectId = selectedProjectId; return f; }, [search, statusFilter, priorityFilter, categoryFilter, selectedProjectId]);
   const sort = useMemo(() => sorting.length > 0 ? { field: sorting[0].id, direction: sorting[0].desc ? 'desc' : 'asc' } : undefined, [sorting]);
 
-  const { data: queryData, loading: incidentsLoading } = useIncidentsQuery(pagination.pageIndex + 1, pagination.pageSize, filter, sort);
+  const { data: queryData, loading: incidentsLoading } = useIncidentsQuery(pagination.pageIndex + 1, pagination.pageSize, filter, sort, !hasIncidentsRead);
   const { data: myData, loading: myLoading } = useQuery(gql`query MyIncidents($page: Int!, $limit: Int!, $status: String) { myIncidents(page: $page, limit: $limit, status: $status) { id title description categoryId priorityId statusId createdById assignedToId createdAt updatedAt createdBy { id name email role } assignedTo { id name email role } comments { id content authorId createdAt updatedAt } attachments { id originalName mimeType sizeBytes createdAt } } }`, {
     variables: { page: pagination.pageIndex + 1, limit: pagination.pageSize, status: statusFilter.length === 1 ? statusFilter[0] : null },
     skip: hasIncidentsRead || !user,
@@ -92,7 +94,7 @@ export function IncidentsPage() {
   const handleCreate = async () => {
     if (newIncident.title.length < 3 || newIncident.description.length < 10) { toast.error('Titulo (min 3) y Descripcion (min 10 caracteres) son requeridos'); return; }
     try {
-      const result = await createIncidentMutate({ variables: { input: { title: newIncident.title, description: newIncident.description, categoryId: newIncident.categoryId || '', priorityId: newIncident.priorityId || '', subcategoryId: newIncident.subcategoryId || null } } });
+      const result = await createIncidentMutate({ variables: { input: { title: newIncident.title, description: newIncident.description, categoryId: newIncident.categoryId || '', priorityId: newIncident.priorityId || '', subcategoryId: newIncident.subcategoryId || null, projectId: selectedProjectId ?? null } } });
       const incId = (result?.data as { createIncident?: { id: string } })?.createIncident?.id;
       if (incId && selectedFiles.length > 0) {
         for (const file of selectedFiles) {
@@ -243,6 +245,7 @@ export function IncidentsPage() {
                 incidents={data?.items ?? []}
                 statuses={statuses ?? []}
                 priorityMap={priorityMap}
+                categoryMap={categoryMap}
                 onSelect={handleIncidentSelect}
                 onStatusChange={handleStatusChange}
               />

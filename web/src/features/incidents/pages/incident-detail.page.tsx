@@ -21,7 +21,10 @@ import { StarRating } from '@/components/ui/star-rating';
 interface EventInfo { id: string; type: string; actorId: string; metadata?: Record<string, unknown>; createdAt: string; }
 interface AttachmentPreview { url: string; name: string; mimeType: string; }
 
+import { useAuth } from '@/stores/auth';
+
 export function IncidentDetailPage() {
+  const { user } = useAuth();
   const { incidentId } = useParams({ from: '/app/incidents/$incidentId' });
   const navigate = useNavigate();
   const { data, loading: isLoading } = useIncidentQuery(incidentId);
@@ -175,18 +178,20 @@ export function IncidentDetailPage() {
             </CardContent>
           </Card>
 
-          <Card><CardHeader><CardTitle className="text-lg">Satisfaccion</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-sm text-muted-foreground">Califica la resolucion de esta incidencia</p>
-              <StarRating rating={feedbackRating} onRate={async (r) => {
-                setFeedbackRating(r);
-                try {
-                  await submitFeedback({ variables: { incidentId, rating: r } });
-                  toast.success(`Calificacion ${r} de 5 registrada`);
-                } catch { toast.error('Error al guardar calificacion'); }
-              }} />
-            </CardContent>
-          </Card>
+          {user?.role === 'USER' && (
+            <Card><CardHeader><CardTitle className="text-lg">Satisfaccion</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-sm text-muted-foreground">Califica la resolucion de esta incidencia</p>
+                <StarRating rating={feedbackRating} onRate={async (r) => {
+                  setFeedbackRating(r);
+                  try {
+                    await submitFeedback({ variables: { incidentId, rating: r } });
+                    toast.success(`Calificacion ${r} de 5 registrada`);
+                  } catch { toast.error('Error al guardar calificacion'); }
+                }} />
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 

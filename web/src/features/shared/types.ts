@@ -20,6 +20,7 @@ export interface Incident {
   id: string; title: string; description: string;
   categoryId: string; priorityId: string; statusId: string;
   createdById: string; assignedToId?: string | null;
+  projectId?: string | null;
   createdBy?: User; assignedTo?: User | null; comments?: Comment[];
   attachments?: Attachment[];
   createdAt: string; updatedAt: string;

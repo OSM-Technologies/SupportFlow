@@ -23,6 +23,9 @@ export class IncidentEntity {
   @Field()
   createdById: string;
 
+  @Field()
+  projectId: string;
+
   @Field({ nullable: true })
   subcategoryId?: string;
 

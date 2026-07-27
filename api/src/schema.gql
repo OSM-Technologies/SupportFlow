@@ -89,8 +89,14 @@ input CreateIncidentInput {
   categoryId: String!
   description: String!
   priorityId: String!
+  projectId: String
   subcategoryId: String
   title: String!
+}
+
+input CreateProjectInput {
+  description: String
+  name: String!
 }
 
 input CreateUserInput {
@@ -99,6 +105,13 @@ input CreateUserInput {
   name: String!
   password: String!
   roleId: String!
+}
+
+input DashboardFilterInput {
+  endDate: String
+  period: String
+  projectId: String
+  startDate: String
 }
 
 type DashboardMetrics {
@@ -141,6 +154,7 @@ type Incident {
   description: String!
   id: ID!
   priorityId: String!
+  projectId: String!
   resolvedAt: Date
   statusId: String!
   subcategoryId: String
@@ -177,6 +191,7 @@ input IncidentFilterInput {
   createdById: String
   priorityId: String
   priorityIds: [String!]
+  projectId: String
   search: String
   statusId: String
   statusIds: [String!]
@@ -200,11 +215,13 @@ type MonthCount {
 type Mutation {
   addComment(input: CreateCommentInput!): Comment!
   assignIncident(id: String!, technicianId: String!): Incident!
+  assignUserToProject(projectId: String!, userId: String!): Project!
   changePassword(id: String!, input: ChangePasswordInput!): User!
   createCategory(input: CatInput!): CatalogCategory!
   createIncident(input: CreateIncidentInput!): Incident!
   createOverride(input: OverrideInput!, userId: String!): OverrideInfo!
   createPriority(input: CatInput!): CatalogPriority!
+  createProject(input: CreateProjectInput!): Project!
   createRole(input: RoleInput!): RoleInfo!
   createStatus(input: CatInput!): CatalogStatus!
   createSubcategory(input: SubcatInput!): CatalogSubcategory!
@@ -215,12 +232,15 @@ type Mutation {
   markNotificationRead(id: String!): Boolean!
   removeIncident(id: String!): Incident!
   removeOverride(id: String!): Boolean!
+  removeProject(id: String!): Project!
   removeUser(id: String!): User!
+  removeUserFromProject(projectId: String!, userId: String!): Project!
   submitFeedback(comment: String, incidentId: String!, rating: Int!): FeedbackType!
   updateCategory(id: String!, input: CatInput!): CatalogCategory!
   updateIncident(id: String!, input: UpdateIncidentInput!): Incident!
   updateIncidentStatus(id: String!, status: String!): Incident!
   updatePriority(id: String!, input: CatInput!): CatalogPriority!
+  updateProject(id: String!, input: UpdateProjectInput!): Project!
   updateRole(id: String!, input: RoleInput!): RoleInfo!
   updateStatus(id: String!, input: CatInput!): CatalogStatus!
   updateSubcategory(id: String!, input: CatInput!): CatalogSubcategory!
@@ -285,13 +305,30 @@ type PriorityCount {
   priorityId: String!
 }
 
+type Project {
+  createdAt: Date!
+  description: String
+  id: ID!
+  isActive: Boolean!
+  name: String!
+  updatedAt: Date!
+  users: [ProjectUser!]!
+}
+
+type ProjectUser {
+  userEmail: String!
+  userId: String!
+  userName: String!
+  userRole: String!
+}
+
 type Query {
   catalogCategories: [CatalogCategory!]!
   catalogPriorities: [CatalogPriority!]!
   catalogStatuses: [CatalogStatus!]!
   catalogSubcategories(categoryId: String): [CatalogSubcategory!]!
   catalogTags: [CatalogTag!]!
-  dashboardMetrics: DashboardMetrics!
+  dashboardMetrics(filter: DashboardFilterInput): DashboardMetrics!
   incident(id: String!): Incident!
   incidentEvents(incidentId: String!): [IncidentEvent!]!
   incidentFeedback(incidentId: String!): [FeedbackType!]!
@@ -300,9 +337,12 @@ type Query {
   myIncidents(limit: Int! = 10, page: Int! = 1, status: String): [Incident!]!
   myNotifications: [Notification!]!
   myPermissions: [String!]!
+  myProjects: [Project!]!
   permissions: [PermissionInfo!]!
+  project(id: String!): Project!
+  projects: [Project!]!
   recentActivity(limit: Int): [ActivityType!]!
-  resolutionByStatus: [ResolutionByStatus!]!
+  resolutionByStatus(filter: DashboardFilterInput): [ResolutionByStatus!]!
   roles: [RoleInfo!]!
   satisfactionMetrics: SatisfactionType!
   technicians: [User!]!
@@ -311,7 +351,7 @@ type Query {
   userEffectivePermissions(userId: String!): [PermissionInfo!]!
   userOverrides(userId: String!): [OverrideInfo!]!
   users(limit: Int! = 10, page: Int! = 1, role: UserRole, search: String): PaginatedUserResponse!
-  workloadBreakdown: [WorkloadItem!]!
+  workloadBreakdown(filter: DashboardFilterInput): [WorkloadItem!]!
 }
 
 type ResolutionByStatus {
@@ -391,9 +431,16 @@ input UpdateIncidentInput {
   categoryId: String
   description: String
   priorityId: String
+  projectId: String
   statusId: String
   subcategoryId: String
   title: String
+}
+
+input UpdateProjectInput {
+  description: String
+  isActive: Boolean
+  name: String
 }
 
 input UpdateUserInput {

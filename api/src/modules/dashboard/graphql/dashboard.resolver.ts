@@ -1,7 +1,7 @@
-import { Resolver, Query } from '@nestjs/graphql';
+import { Resolver, Query, Args } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { DashboardService } from '../services/dashboard.service';
-import { DashboardMetrics, StatusCount } from '../entities/dashboard.entity';
+import { DashboardMetrics, DashboardFilterInput, StatusCount } from '../entities/dashboard.entity';
 import { GqlAuthGuard } from '../../../infrastructure/graphql/guards/gql-auth.guard';
 import { PermissionGuard } from '../../../infrastructure/graphql/guards/permission.guard';
 import { RequirePermission } from '../../../infrastructure/graphql/decorators/permission.decorator';
@@ -18,19 +18,28 @@ export class DashboardResolver {
 
   @Query(() => DashboardMetrics, { name: 'dashboardMetrics' })
   @RequirePermission('dashboard:read')
-  getMetrics() {
-    return this.dashboardService.getMetrics();
+  getMetrics(
+    @Args('filter', { type: () => DashboardFilterInput, nullable: true })
+    filter?: DashboardFilterInput,
+  ) {
+    return this.dashboardService.getMetrics(filter);
   }
 
   @Query(() => [WorkloadItem], { name: 'workloadBreakdown' })
   @RequirePermission('dashboard:read')
-  getWorkloadBreakdown() {
-    return this.dashboardService.getWorkloadBreakdown();
+  getWorkloadBreakdown(
+    @Args('filter', { type: () => DashboardFilterInput, nullable: true })
+    filter?: DashboardFilterInput,
+  ) {
+    return this.dashboardService.getWorkloadBreakdown(filter);
   }
 
   @Query(() => [ResolutionByStatus], { name: 'resolutionByStatus' })
   @RequirePermission('dashboard:read')
-  getResolutionByStatus() {
-    return this.dashboardService.getResolutionByStatus();
+  getResolutionByStatus(
+    @Args('filter', { type: () => DashboardFilterInput, nullable: true })
+    filter?: DashboardFilterInput,
+  ) {
+    return this.dashboardService.getResolutionByStatus(filter);
   }
 }

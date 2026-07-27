@@ -35,6 +35,7 @@ export class IncidentsService {
     if (filter?.createdById) where.createdById = filter.createdById;
     if (filter?.assignedToId) where.assignedToId = filter.assignedToId;
     if (filter?.assignedToIds?.length) where.assignedToId = { in: filter.assignedToIds };
+    if (filter?.projectId) where.projectId = filter.projectId;
     if (filter?.search) {
       where.OR = [
         { title: { contains: filter.search, mode: 'insensitive' } },
@@ -77,11 +78,18 @@ export class IncidentsService {
     if (!priority) throw new BadRequestException('Priority not found');
 
     const defStatus = await this.prisma.status.findFirst({ where: { name: 'Nuevo' } });
+    const projectId = input.projectId;
+    if (projectId) {
+      const project = await this.prisma.project.findUnique({ where: { id: projectId } });
+      if (!project) throw new BadRequestException('Project not found');
+    }
+
     const incident = await this.prisma.incident.create({
       data: {
         title: input.title,
         description: input.description,
         createdById: userId,
+        projectId: projectId ?? '000000000000000000000000',
         categoryId: input.categoryId,
         subcategoryId: input.subcategoryId ?? null,
         priorityId: input.priorityId,

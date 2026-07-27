@@ -51,6 +51,7 @@ model User {
   notifications       Notification[]
   auditLogs            AuditLog[]
   incidentFeedbacks    IncidentFeedback[]
+  userProjects         UserProject[]
 
   roleRel Role    @relation(fields: [roleId], references: [id])
   roleId  String  @db.ObjectId
@@ -86,6 +87,9 @@ model Incident {
   status   Status @relation(fields: [statusId], references: [id])
   statusId String @db.ObjectId
 
+  project   Project @relation(fields: [projectId], references: [id])
+  projectId String  @db.ObjectId
+
   comments    Comment[]
   events      IncidentEvent[]
   attachments IncidentAttachment[]
@@ -97,6 +101,7 @@ model Incident {
   @@index([categoryId])
   @@index([priorityId])
   @@index([statusId])
+  @@index([projectId])
   @@index([createdAt])
   @@map("incidents")
 }
@@ -449,4 +454,33 @@ model IncidentFeedback {
   @@unique([userId, incidentId])
   @@index([incidentId])
   @@map("incident_feedback")
+}
+
+model Project {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  incidents    Incident[]
+  userProjects UserProject[]
+
+  @@map("projects")
+}
+
+model UserProject {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String @db.ObjectId
+
+  project   Project @relation(fields: [projectId], references: [id])
+  projectId String  @db.ObjectId
+
+  @@unique([userId, projectId])
+  @@index([userId])
+  @@index([projectId])
+  @@map("user_projects")
 }

@@ -1,4 +1,4 @@
-import { LayoutDashboard, AlertCircle, Users, FileText, Shield, Settings, ListTree } from 'lucide-react';
+import { LayoutDashboard, AlertCircle, Users, FileText, Shield, Settings, ListTree, Briefcase } from 'lucide-react';
 
 export interface NavItem {
   label: string;
@@ -50,6 +50,13 @@ export const navigationConfig: NavItem[] = [
     icon: FileText,
     category: 'analytics',
     permission: 'reports:read',
+  },
+  {
+    label: 'Proyectos',
+    path: '/projects',
+    icon: Briefcase,
+    category: 'administration',
+    permission: 'projects:read',
   },
   {
     label: 'Configuración',

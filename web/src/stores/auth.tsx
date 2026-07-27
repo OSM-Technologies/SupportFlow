@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import type { User, LoginCredentials, AuthTokens } from '@/features/auth/types/auth.types';
 import api from '@/lib/axios';
 
@@ -6,6 +6,7 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isInitialized: boolean;
   login: (credentials: LoginCredentials) => Promise<void>;
   logout: () => Promise<void>;
   setUser: (user: User | null) => void;
@@ -16,9 +17,18 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUserState] = useState<User | null>(() => {
     const stored = localStorage.getItem('user');
-    return stored ? JSON.parse(stored) : null;
+    if (!stored) return null;
+    try {
+      const parsed = JSON.parse(stored);
+      if (parsed && typeof parsed === 'object' && parsed.email) return parsed;
+      return null;
+    } catch {
+      return null;
+    }
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
+  const initAttempted = useRef(false);
 
   const isAuthenticated = !!user && !!localStorage.getItem('accessToken');
 
@@ -60,8 +70,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, [setUser]);
 
+  useEffect(() => {
+    if (initAttempted.current) return;
+    initAttempted.current = true;
+
+    const token = localStorage.getItem('accessToken');
+    if (!token) {
+      setUser(null);
+      setIsInitialized(true);
+      return;
+    }
+
+    let cancelled = false;
+
+    api.get<User>('/auth/me')
+      .then(({ data }) => {
+        if (!cancelled) setUser(data);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        if (error?.response?.status === 401) {
+          localStorage.removeItem('user');
+          setUserState(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsInitialized(true);
+      });
+
+    return () => { cancelled = true; };
+  }, [setUser]);
+
   return (
-    <AuthContext.Provider value={{ user, isLoading, isAuthenticated, login, logout, setUser }}>
+    <AuthContext.Provider value={{ user, isLoading, isAuthenticated, isInitialized, login, logout, setUser }}>
       {children}
     </AuthContext.Provider>
   );

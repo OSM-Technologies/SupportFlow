@@ -59,6 +59,27 @@ async function main() {
   });
   console.log('Regular user created:', user.email);
 
+  // --- Default project ---
+  const defaultProject = await prisma.project.upsert({
+    where: { name: 'Proyecto Principal' },
+    update: {},
+    create: {
+      name: 'Proyecto Principal',
+      description: 'Proyecto por defecto',
+      isActive: true,
+    },
+  });
+  console.log('Default project created:', defaultProject.name);
+
+  for (const u of [admin, technician, user]) {
+    await prisma.userProject.upsert({
+      where: { userId_projectId: { userId: u.id, projectId: defaultProject.id } },
+      update: {},
+      create: { userId: u.id, projectId: defaultProject.id },
+    });
+  }
+  console.log('Users assigned to default project');
+
   const existingIncidents = await prisma.incident.count();
   if (existingIncidents > 0) {
     console.log('Incidents already exist, skipping incident seed.');
@@ -103,6 +124,7 @@ async function main() {
         categoryId: categoriesList[categoryIdx].id,
         priorityId: prioritiesList[priorityIdx].id,
         statusId: statusesList[statusIdx].id,
+        projectId: defaultProject.id,
         createdById: i % 3 === 0 ? user.id : i % 3 === 1 ? admin.id : user.id,
         assignedToId: i % 2 === 0 ? technician.id : admin.id,
         createdAt,

@@ -4,6 +4,7 @@ import { ApolloProvider } from '@apollo/client/react';
 import { Toaster } from 'sonner';
 import { apolloClient } from '@/lib/apollo';
 import { AuthProvider } from '@/stores/auth';
+import { ProjectProvider } from '@/stores/project';
 import { router } from '@/routes';
 import { onSessionExpired } from '@/lib/auth-events';
 
@@ -17,8 +18,10 @@ export default function App() {
   return (
     <ApolloProvider client={apolloClient}>
         <AuthProvider>
-          <RouterProvider router={router} />
-          <Toaster richColors position="top-right" />
+          <ProjectProvider>
+            <RouterProvider router={router} />
+            <Toaster richColors position="top-right" />
+          </ProjectProvider>
         </AuthProvider>
     </ApolloProvider>
   );

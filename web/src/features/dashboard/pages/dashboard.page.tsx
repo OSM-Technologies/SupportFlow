@@ -4,6 +4,7 @@ import { useQuery } from '@apollo/client/react';
 import { gql } from '@apollo/client';
 import { useDashboardMetrics } from '@/features/dashboard/api/dashboard.api';
 import { useAuth } from '@/stores/auth';
+import { useProjectContext } from '@/stores/project';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -25,12 +26,14 @@ function formatMonth(month: string): string {
 export function DashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { selectedProjectId } = useProjectContext();
   const permissions = user?.permissions ?? [];
   const hasDashboardRead = permissions.includes('dashboard:read');
   const hasIncidentsRead = permissions.includes('incidents:read');
 
   const [range, setRange] = useState(30);
-  const { data: metricsData, loading: isLoading } = useDashboardMetrics();
+  const period = `Últimos ${range} días`;
+  const { data: metricsData, loading: isLoading } = useDashboardMetrics({ skip: !hasDashboardRead, period, projectId: selectedProjectId });
   const metrics = (metricsData as any)?.dashboardMetrics;
 
   const { data: stData } = useQuery(gql`query { catalogStatuses { id name } }`, { fetchPolicy: 'cache-and-network' });
@@ -137,7 +140,13 @@ export function DashboardPage() {
           <CardContent>
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart><Pie data={statusData} cx="50%" cy="50%" innerRadius={55} outerRadius={75} paddingAngle={3} dataKey="value">{statusData.map((e: any) => (<Cell key={e.name} fill={e.color} />))}</Pie><Tooltip /><Legend iconSize={8} /></PieChart>
+                <PieChart>
+                  <Pie data={statusData} cx="50%" cy="50%" innerRadius={60} outerRadius={75} paddingAngle={3} dataKey="value">
+                    {statusData.map((e: any) => (<Cell key={e.name} fill={e.color} />))}
+                  </Pie>
+                  <Tooltip formatter={(value: any, name: any) => { const total = statusData.reduce((s: number, d: any) => s + d.value, 0); const pct = total > 0 ? (((value ?? 0) / total) * 100).toFixed(1) : '0'; return [`${value} (${pct}%)`, name]; }} />
+                  <Legend iconSize={8} formatter={(value: string, entry: any) => { const total = statusData.reduce((s: number, d: any) => s + d.value, 0); const pct = total > 0 ? ((entry.payload?.value ?? 0) / total * 100).toFixed(1) : '0'; return `${value}  ${entry.payload?.value} (${pct}%)`; }} />
+                </PieChart>
               </ResponsiveContainer>
             </div>
           </CardContent>
