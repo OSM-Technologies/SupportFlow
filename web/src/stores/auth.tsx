@@ -49,11 +49,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem('accessToken', data.accessToken);
       localStorage.setItem('refreshToken', data.refreshToken);
 
+      const tokenPayload = JSON.parse(atob(data.accessToken.split('.')[1]));
+      const permissions = tokenPayload.permissions || [];
+
       const { data: userData } = await api.get<User>('/auth/me', {
         headers: { Authorization: `Bearer ${data.accessToken}` },
       });
 
-      setUser(userData);
+      setUser({ ...userData, permissions });
     } finally {
       setIsLoading(false);
     }
