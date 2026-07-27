@@ -208,8 +208,8 @@ async function seedRoles() {
   }
 
   const userPerms = allPermissions.filter((p) =>
-    ['incidents:create', 'incidents:read', 'incidents:update', 'incidents:comment',
-     'catalogs:read', 'feedback:submit', 'feedback:read'].includes(p.key),
+    ['incidents:create', 'incidents:update', 'incidents:comment',
+     'feedback:submit', 'feedback:read'].includes(p.key),
   );
   const userRole = await prisma.role.upsert({
     where: { name: 'USER' },

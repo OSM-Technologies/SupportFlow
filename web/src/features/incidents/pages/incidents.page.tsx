@@ -21,6 +21,7 @@ import { IncidentKanban } from '../components/incident-kanban';
 import { IncidentGantt } from '../components/incident-gantt';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { useAuth } from '@/stores/auth';
 import api from '@/lib/axios';
 import type { Incident } from '@/features/shared/types';
 
@@ -39,12 +40,20 @@ export function IncidentsPage() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [viewMode, setViewMode] = useState<'table' | 'timeline' | 'kanban' | 'gantt'>('table');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { user } = useAuth();
+  const hasIncidentsRead = user?.permissions?.includes('incidents:read') ?? true;
 
   const filter = useMemo(() => { const f: Record<string, unknown> = {}; if (search) f.search = search; if (statusFilter !== 'all') f.statusId = statusFilter; if (priorityFilter !== 'all') f.priorityId = priorityFilter; return f; }, [search, statusFilter, priorityFilter]);
   const sort = useMemo(() => sorting.length > 0 ? { field: sorting[0].id, direction: sorting[0].desc ? 'desc' : 'asc' } : undefined, [sorting]);
 
-  const { data: queryData, loading: isLoading } = useIncidentsQuery(pagination.pageIndex + 1, pagination.pageSize, filter, sort);
+  const { data: queryData, loading: incidentsLoading } = useIncidentsQuery(pagination.pageIndex + 1, pagination.pageSize, filter, sort);
+  const { data: myData, loading: myLoading } = useQuery(gql`query MyIncidents($page: Int!, $limit: Int!, $status: String) { myIncidents(page: $page, limit: $limit, status: $status) { id title description categoryId priorityId statusId createdById assignedToId createdAt updatedAt createdBy { id name email role } assignedTo { id name email role } comments { id content authorId createdAt updatedAt } attachments { id originalName mimeType sizeBytes createdAt } } }`, {
+    variables: { page: pagination.pageIndex + 1, limit: pagination.pageSize, status: statusFilter !== 'all' ? statusFilter : null },
+    skip: hasIncidentsRead || !user,
+    fetchPolicy: 'cache-and-network',
+  });
   const [createIncidentMutate, { loading: isCreating }] = useCreateIncidentMutation();
+  const effectiveLoading = incidentsLoading || myLoading;
   const { data: catData } = useCategories();
   const { data: prData } = usePriorities();
   const { data: stData } = useQuery(gql`query { catalogStatuses { id name } }`, { fetchPolicy: 'cache-and-network' });
@@ -56,7 +65,12 @@ export function IncidentsPage() {
   const priorityMap = useMemo(() => { const m: Record<string, string> = {}; priorities?.forEach(p => { m[p.id] = p.name }); return m; }, [priorities]);
   const categoryMap = useMemo(() => { const m: Record<string, string> = {}; categories?.forEach(c => { m[c.id] = c.name }); return m; }, [categories]);
 
-  const data = (queryData as Record<string, unknown>)?.incidents as { items: Incident[]; total: number; totalPages: number } | undefined;
+  const data = hasIncidentsRead
+    ? (queryData as Record<string, unknown>)?.incidents as { items: Incident[]; total: number; totalPages: number } | undefined
+    : (() => {
+        const items = ((myData as Record<string, unknown>)?.myIncidents ?? []) as Incident[];
+        return { items, total: items.length, totalPages: 1 };
+      })();
 
   const columns = useMemo(() => [
     columnHelper.accessor('title', { header: 'Titulo', cell: (info) => (<button type="button" className="text-left font-medium text-primary hover:underline" onClick={() => navigate({ to: '/incidents/$incidentId', params: { incidentId: info.row.original.id } })}>{info.getValue()}</button>) }),
@@ -169,7 +183,7 @@ export function IncidentsPage() {
           </TabsTrigger>
         </TabsList>
 
-        {isLoading ? (
+        {effectiveLoading ? (
           <div className="space-y-2 mt-4">
             {Array.from({ length: 5 }).map(() => (<Skeleton key={crypto.randomUUID()} className="h-12 w-full" />))}
           </div>
@@ -207,7 +221,7 @@ export function IncidentsPage() {
         )}
       </Tabs>
 
-      {viewMode === 'table' && !isLoading && (
+      {viewMode === 'table' && !effectiveLoading && (
         <div className="flex items-center justify-between">
           <p className="text-sm text-muted-foreground">Mostrando {data?.items.length ?? 0} de {data?.total ?? 0} resultados</p>
           <div className="flex items-center gap-2">

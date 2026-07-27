@@ -31,6 +31,7 @@ import { UserEntity } from '../../users/entities/user.entity';
 import { IncidentStatus, IncidentPriority } from '../enums/incident.enums';
 import { UserDTO } from '../../users/types/user-dto.type';
 import { CommentDTO } from '../types/comment-dto.type';
+import { PermissionsService } from '../../permissions/services/permissions.service';
 
 const PaginatedIncidentResponse = PaginatedResponse(IncidentEntity, 'Incident');
 
@@ -48,6 +49,7 @@ export class IncidentsResolver {
     private readonly incidentsService: IncidentsService,
     private readonly usersLoader: UsersLoader,
     private readonly commentsLoader: CommentsLoader,
+    private readonly permissionsService: PermissionsService,
   ) {}
 
   @Query(() => PaginatedIncidentResponse, { name: 'incidents' })
@@ -75,9 +77,19 @@ export class IncidentsResolver {
   }
 
   @Query(() => IncidentEntity, { name: 'incident' })
-  @RequirePermission('incidents:read')
-  getIncident(@Args('id', { type: () => String }) id: string) {
-    return this.incidentsService.findById(id);
+  async getIncident(
+    @Args('id', { type: () => String }) id: string,
+    @CurrentUser() user: CurrentUserType,
+  ) {
+    const incident = await this.incidentsService.findById(id);
+    if (!incident) return null;
+
+    if (incident.createdById === user.id) return incident;
+
+    const hasReadPermission = await this.permissionsService.evaluate(user.id, 'incidents:read');
+    if (!hasReadPermission) return null;
+
+    return incident;
   }
 
   @Mutation(() => IncidentEntity)
