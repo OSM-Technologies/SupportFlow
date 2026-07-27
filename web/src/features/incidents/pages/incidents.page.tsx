@@ -51,7 +51,7 @@ export function IncidentsPage() {
   const sort = useMemo(() => sorting.length > 0 ? { field: sorting[0].id, direction: sorting[0].desc ? 'desc' : 'asc' } : undefined, [sorting]);
 
   const { data: queryData, loading: incidentsLoading } = useIncidentsQuery(pagination.pageIndex + 1, pagination.pageSize, filter, sort, !hasIncidentsRead);
-  const { data: myData, loading: myLoading } = useQuery(gql`query MyIncidents($page: Int!, $limit: Int!, $status: String) { myIncidents(page: $page, limit: $limit, status: $status) { id title description categoryId priorityId statusId createdById assignedToId createdAt updatedAt createdBy { id name email role } assignedTo { id name email role } comments { id content authorId createdAt updatedAt } attachments { id originalName mimeType sizeBytes createdAt } } }`, {
+  const { data: myData, loading: myLoading } = useQuery(gql`query MyIncidents($page: Int!, $limit: Int!, $status: String) { myIncidents(page: $page, limit: $limit, status: $status) { id title description categoryId subcategoryId projectId priorityId statusId createdById assignedToId createdAt updatedAt createdBy { id name email role } assignedTo { id name email role } comments { id content authorId createdAt updatedAt } attachments { id originalName mimeType sizeBytes createdAt } } }`, {
     variables: { page: pagination.pageIndex + 1, limit: pagination.pageSize, status: statusFilter.length === 1 ? statusFilter[0] : null },
     skip: hasIncidentsRead || !user,
     fetchPolicy: 'cache-and-network',
