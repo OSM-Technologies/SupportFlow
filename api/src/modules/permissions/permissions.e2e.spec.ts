@@ -10,10 +10,10 @@ describe('Permissions & Roles E2E (resolver)', () => {
   let prisma: any;
 
   const mockPerm = { id: 'perm-1', key: 'incidents:read', description: 'Read incidents', category: 'incidents', createdAt: new Date() };
-  const mockRole = { id: 'role-1', name: 'CUSTOM', description: 'Custom role', isSystem: false };
+  const mockRole = { id: 'role-1', name: 'CUSTOM', description: 'Custom role', color: '#808080' };
 
   const mockRoleWithPerms = {
-    id: 'role-1', name: 'CUSTOM', description: 'Custom role', isSystem: false,
+    id: 'role-1', name: 'CUSTOM', description: 'Custom role', color: '#808080',
     rolePermissions: [{ permission: mockPerm }],
   };
 

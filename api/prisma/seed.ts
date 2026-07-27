@@ -200,7 +200,7 @@ async function seedRoles() {
   const adminRole = await prisma.role.upsert({
     where: { name: 'ADMIN' },
     update: {},
-    create: { name: 'ADMIN', description: 'Administrador del sistema', isSystem: true },
+    create: { name: 'ADMIN', description: 'Administrador del sistema', color: "#dc2626" },
   });
 
   for (const permId of allKeys) {
@@ -218,7 +218,7 @@ async function seedRoles() {
   const techRole = await prisma.role.upsert({
     where: { name: 'TECHNICIAN' },
     update: {},
-    create: { name: 'TECHNICIAN', description: 'Tecnico de soporte', isSystem: true },
+    create: { name: 'TECHNICIAN', description: 'Tecnico de soporte', color: "#2563eb" },
   });
 
   for (const perm of techPerms) {
@@ -236,7 +236,7 @@ async function seedRoles() {
   const userRole = await prisma.role.upsert({
     where: { name: 'USER' },
     update: {},
-    create: { name: 'USER', description: 'Usuario regular', isSystem: true },
+    create: { name: 'USER', description: 'Usuario regular', color: "#16a34a" },
   });
 
   for (const perm of userPerms) {

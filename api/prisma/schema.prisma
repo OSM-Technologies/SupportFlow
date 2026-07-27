@@ -170,7 +170,7 @@ model Role {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
   name        String   @unique
   description String
-  isSystem    Boolean  @default(false)
+  color       String   @default("#808080")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

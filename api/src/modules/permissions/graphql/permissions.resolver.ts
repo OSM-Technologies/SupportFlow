@@ -14,7 +14,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 }
 
 @ObjectType('RoleInfo') class RoleInfoType {
-  @Field(() => ID) id: string; @Field() name: string; @Field() description: string; @Field() isSystem: boolean;
+  @Field(() => ID) id: string; @Field() name: string; @Field() description: string; @Field() color: string;
   @Field(() => [PermissionInfoType]) permissions: PermissionInfoType[];
 }
 
@@ -36,6 +36,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 
 @InputType() class RoleInput {
   @Field() @IsString() name: string;
+  @Field({ nullable: true }) @IsString() @IsOptional() color?: string;
   @Field({ nullable: true }) @IsString() @IsOptional() description?: string;
   @Field(() => [String]) @IsArray() @IsString({ each: true }) permissionIds: string[];
 }
@@ -61,7 +62,7 @@ export class PermissionsResolver {
       include: { rolePermissions: { include: { permission: true } } },
     });
     return roles.map((r) => ({
-      id: r.id, name: r.name, description: r.description, isSystem: r.isSystem,
+      id: r.id, name: r.name, description: r.description, color: r!.color,
       permissions: r.rolePermissions.map((rp) => rp.permission),
     }));
   }
@@ -70,13 +71,13 @@ export class PermissionsResolver {
   @RequirePermission('roles:manage')
   async createRole(@Args('input') input: RoleInput) {
     const role = await this.prisma.role.create({
-      data: { name: input.name, description: input.description ?? '' },
+      data: { name: input.name, description: input.description ?? '', color: input.color ?? '#64748b' },
     });
     for (const permId of input.permissionIds) {
       await this.prisma.rolePermission.create({ data: { roleId: role.id, permissionId: permId } });
     }
     return this.prisma.role.findUnique({ where: { id: role.id }, include: { rolePermissions: { include: { permission: true } } } }).then((r) => ({
-      id: r!.id, name: r!.name, description: r!.description, isSystem: r!.isSystem,
+      id: r!.id, name: r!.name, description: r!.description, color: r!.color,
       permissions: r!.rolePermissions.map((rp) => rp.permission),
     }));
   }
@@ -86,15 +87,15 @@ export class PermissionsResolver {
   async updateRole(@Args('id') id: string, @Args('input') input: RoleInput) {
     const role = await this.prisma.role.findUnique({ where: { id } });
     if (!role) throw new Error('Role not found');
-    if (role.isSystem) throw new Error('Cannot modify system roles');
+    
 
-    await this.prisma.role.update({ where: { id }, data: { name: input.name, description: input.description } });
+    await this.prisma.role.update({ where: { id }, data: { name: input.name, description: input.description, color: input.color ?? '#64748b' } });
     await this.prisma.rolePermission.deleteMany({ where: { roleId: id } });
     for (const permId of input.permissionIds) {
       await this.prisma.rolePermission.create({ data: { roleId: id, permissionId: permId } });
     }
     return this.prisma.role.findUnique({ where: { id }, include: { rolePermissions: { include: { permission: true } } } }).then((r) => ({
-      id: r!.id, name: r!.name, description: r!.description, isSystem: r!.isSystem,
+      id: r!.id, name: r!.name, description: r!.description, color: r!.color,
       permissions: r!.rolePermissions.map((rp) => rp.permission),
     }));
   }
@@ -104,7 +105,7 @@ export class PermissionsResolver {
   async deleteRole(@Args('id') id: string) {
     const role = await this.prisma.role.findUnique({ where: { id } });
     if (!role) throw new Error('Role not found');
-    if (role.isSystem) throw new Error('Cannot delete system roles');
+    
     const userCount = await this.prisma.user.count({ where: { roleId: role.id } });
     if (userCount > 0) throw new Error(`Cannot delete: ${userCount} users have this role. Reassign them first.`);
     await this.prisma.rolePermission.deleteMany({ where: { roleId: id } });
