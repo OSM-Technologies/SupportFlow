@@ -21,7 +21,7 @@ export const navigationConfig: NavItem[] = [
     path: '/incidents',
     icon: AlertCircle,
     category: 'operation',
-    permission: 'incidents:read',
+    permission: 'incidents:create',
   },
   {
     label: 'Usuarios',

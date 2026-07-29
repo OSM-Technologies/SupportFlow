@@ -1,74 +1,107 @@
 # SupportFlow
 
-Sistema de gestion de incidencias tecnologicas con roles (Admin, Tecnico, Usuario).
+Sistema de gestión de incidencias tecnológicas con roles (Admin, Técnico, Usuario).
 
 ## Stack
 
-| Capa      | Tecnologia                                         |
-| --------- | -------------------------------------------------- |
-| Backend   | NestJS, GraphQL (Code First), Prisma ORM, MongoDB  |
-| Frontend  | React 19, Vite 8, TypeScript 6, shadcn/ui, Tailwind CSS v4 |
-| Auth      | JWT (Access + Refresh tokens), Passport             |
-| Estado    | TanStack Query, TanStack Router, TanStack Table     |
-| Contenedores | Docker + Docker Compose                         |
+| Capa         | Tecnología                                        |
+| ------------ | ------------------------------------------------- |
+| Backend      | NestJS, GraphQL (Code First), Prisma ORM, MongoDB |
+| Auth Service | NestJS, JWT (Access + Refresh), Passport, Redis   |
+| Frontend     | React 19, Vite 8, TypeScript 6, shadcn/ui (Base UI), Tailwind CSS v4 |
+| Estado       | TanStack Query, TanStack Router, TanStack Table   |
+| Contenedores | Docker + Docker Compose                           |
+| Cache/Sync   | Redis Pub/Sub                                     |
 
 ## Arquitectura
 
 ```
 Superflow/
-  api/                  # Backend NestJS
+  api/                  # Business API (:3000) — incidencias, dashboard, reportes...
     src/
-      infrastructure/   # Modulos compartidos (Prisma, GraphQL, Config, Guards, Scalars)
+      infrastructure/   # Prisma, GraphQL, Config, Guards
       modules/
-        auth/           # Autenticacion REST (login, refresh, logout, me)
-        users/          # CRUD de usuarios (GraphQL)
         incidents/      # CRUD de incidencias y comentarios (GraphQL + DataLoaders)
-        dashboard/      # Metricas (GraphQL)
+        dashboard/      # Métricas (GraphQL)
         reports/        # Reportes PDF (REST)
+        auth-cache/     # Caché local de auth sincronizado vía Redis
+        redis/          # Subscriber de eventos Redis
     prisma/
-      schema.prisma     # Schema MongoDB
+      schema.prisma     # Schema MongoDB (todos los modelos)
       seed.ts           # Datos de prueba
+
+  api-auth/             # Auth Service (:3001) — autenticación y autorización
+    src/
+      modules/
+        auth/           # Login, refresh, logout, profile (REST)
+        users/          # CRUD de usuarios (GraphQL + REST)
+        permissions/    # Roles, permisos, overrides (GraphQL)
+        redis/          # Publisher de eventos Redis
+    prisma/
+      schema.prisma     # Solo modelos auth
+      seed.ts           # Seed de usuarios, roles y permisos
+
   web/                  # Frontend React + Vite
     src/
       features/         # Feature-first: auth, dashboard, incidents, users, reports
-      components/       # Componentes compartidos y shadcn/ui
-      lib/              # Axios, GraphQL client, utils
-      routes/           # TanStack Router
-      stores/           # Auth store
+      components/       # shadcn/ui y componentes compartidos
+      lib/              # Axios (api + auth-api), Apollo Client, utils
+      routes/           # TanStack Router con guards
+      stores/           # Auth store (usa auth-api)
 ```
+
+### Flujo de comunicación
+
+```
+Frontend (React)
+  ├── authApi → Auth Service (:3001) — login, refresh, logout, /me
+  └── api/apollo → Business API (:3000) — GraphQL (incidencias, etc.)
+
+Auth Service (:3001)  ──Redis Pub/Sub──►  Business API (:3000)
+  (publica eventos                       (recibe y actualiza caché local)
+   cuando cambian datos de auth)
+```
+
+Ambos servicios comparten la misma base MongoDB (misma instancia, misma DB)
+y las mismas claves JWT (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`).
 
 ## Requisitos
 
 - Docker y Docker Compose
 - Node.js 22+ (solo para desarrollo local sin Docker)
 
-## Inicio rapido con Docker
+## Inicio rápido con Docker
 
 ### Desarrollo (hot-reload)
 
 ```bash
 docker compose -f docker-compose.dev.yml up -d --build
-docker compose -f docker-compose.dev.yml exec api npx tsx prisma/seed.ts
+docker compose -f docker-compose.dev.yml exec api npx tsx prisma/seed.ts       # seed business data
+docker compose -f docker-compose.dev.yml exec auth-api npx tsx prisma/seed.ts  # seed auth data
 ```
 
-- **API**: http://localhost:3000
+- **Business API**: http://localhost:3000
+- **Auth Service**: http://localhost:3001
 - **GraphQL Playground**: http://localhost:3000/graphql
+- **Auth GraphQL**: http://localhost:3001/graphql
 - **Web**: http://localhost:5173
 - **MongoDB**: localhost:27017
+- **Redis**: localhost:6379
 
-### Produccion
+### Producción
 
 ```bash
 JWT_ACCESS_SECRET=tu-secreto JWT_REFRESH_SECRET=otro-secreto \
   docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml exec api npx tsx prisma/seed.ts
+docker compose -f docker-compose.prod.yml exec auth-api npx tsx prisma/seed.ts
 ```
 
-- **Web + API**: http://localhost (nginx en puerto 80 con proxy a /api y /graphql)
+- **Web + API**: http://localhost (nginx en puerto 80 con proxy a /api, /auth-api y /graphql)
 
 ## Desarrollo local sin Docker
 
-### API
+### Business API
 
 ```bash
 cd api
@@ -76,7 +109,16 @@ cp .env.example .env
 npm install
 npx prisma generate
 npm run start:dev
-npm run seed    # poblar base de datos
+```
+
+### Auth Service
+
+```bash
+cd api-auth
+cp .env.example .env
+npm install
+npx prisma generate
+npm run start:dev
 ```
 
 ### Web
@@ -87,42 +129,53 @@ npm install
 npm run dev
 ```
 
-Abre http://localhost:5173
+Asegurate de tener MongoDB y Redis corriendo localmente.
 
-## Credenciales de prueba
+## Seed data
 
-| Rol        | Email                       | Contrasena  |
+```bash
+cd api      && npx tsx prisma/seed.ts       # incidencias, proyectos, catálogos
+cd api-auth && npx tsx prisma/seed.ts       # usuarios, roles, permisos
+```
+
+### Credenciales de prueba
+
+| Rol        | Email                       | Contraseña  |
 | ---------- | --------------------------- | ----------- |
 | Admin      | admin@supportflow.com       | Admin123.   |
-| Tecnico    | tecnico@supportflow.com     | Tech123.    |
+| Técnico    | tecnico@supportflow.com     | Tech123.    |
 | Usuario    | usuario@supportflow.com     | User123.    |
 
 ## API REST
 
+### Auth Service (:3001)
+
 ```
-POST /auth/login         # Iniciar sesion
+POST /auth/login         # Iniciar sesión
 POST /auth/refresh       # Refrescar token
-POST /auth/logout        # Cerrar sesion
+POST /auth/logout        # Cerrar sesión
 GET  /auth/me            # Perfil del usuario autenticado
+GET  /users/:userId/avatar
+POST /users/avatar       # Subir avatar (multipart)
+```
+
+### Business API (:3000)
+
+```
 GET  /reports/general/pdf
 GET  /reports/user/:userId/pdf
 GET  /reports/technician/:technicianId/pdf
 ```
 
-Todas las rutas de reportes requieren JWT en `Authorization: Bearer <token>`.
+Todas las rutas requieren JWT en `Authorization: Bearer <token>`.
 
 ## API GraphQL
 
-```
-POST /graphql            # Queries y Mutations (requiere JWT)
-```
-
-Queries principales:
+### Business API (:3000/graphql)
 
 ```graphql
 query {
   me { id name email role }
-  users(page: 1, limit: 10) { items { id name email role } total }
   incidents(page: 1, limit: 10) { items { id title status priority createdBy { name } } total }
   incident(id: "...") { id title description comments { content authorId } }
   myIncidents { id title status }
@@ -131,48 +184,39 @@ query {
 }
 ```
 
-Mutations:
+### Auth Service (:3001/graphql)
 
 ```graphql
-mutation {
-  createIncident(input: { title: "...", description: "...", category: "..." }) { id }
-  updateIncident(id: "...", input: { status: IN_PROGRESS }) { id }
-  updateIncidentStatus(id: "...", status: RESOLVED) { id }
-  assignIncident(id: "...", technicianId: "...") { id }
-  addComment(input: { content: "...", incidentId: "..." }) { id }
-  createUser(input: { email: "...", password: "...", name: "...", role: TECHNICIAN }) { id }
+query {
+  users(page: 1, limit: 10) { items { id name email role } total }
+  user(id: "...") { id name email role }
+  roles { id name permissions { key description } }
+  permissions { id key description category }
+  userOverrides(userId: "...") { id effect permissionKey reason }
+  myPermissions
 }
 ```
 
 ## Variables de entorno
 
-Copiar `.env.example` a `.env` y ajustar:
-
-| Variable               | Descripcion                     | Default                          |
+| Variable               | Descripción                     | Default                          |
 | ---------------------- | ------------------------------- | -------------------------------- |
-| DATABASE_URL           | URL de conexion MongoDB         | mongodb://localhost:27017/supportflow |
-| JWT_ACCESS_SECRET      | Secreto para access token       | (requerido en prod)              |
-| JWT_REFRESH_SECRET     | Secreto para refresh token      | (requerido en prod)              |
-| JWT_ACCESS_EXPIRATION  | Duracion del access token       | 15m                              |
-| JWT_REFRESH_EXPIRATION | Duracion del refresh token      | 7d                               |
-| PORT                   | Puerto del servidor API         | 3000                             |
-| VITE_API_URL           | URL de la API para el frontend  | http://localhost:3000            |
-
-## Estados y prioridades
-
-| Estado       | Prioridad |
-| ------------ | --------- |
-| PENDING      | LOW       |
-| IN_PROGRESS  | MEDIUM    |
-| RESOLVED     | HIGH      |
-| CLOSED       | CRITICAL  |
+| DATABASE_URL           | URL de conexión MongoDB         | mongodb://localhost:27017/supportflow |
+| REDIS_URL              | URL de conexión Redis           | redis://localhost:6379           |
+| JWT_ACCESS_SECRET      | Secreto para access token       | (requerido en prod, compartido)  |
+| JWT_REFRESH_SECRET     | Secreto para refresh token      | (requerido en prod, compartido)  |
+| JWT_ACCESS_EXPIRATION  | Duración del access token       | 15m                              |
+| JWT_REFRESH_EXPIRATION | Duración del refresh token      | 7d                               |
+| PORT                   | Puerto del servidor             | 3000 (api) / 3001 (api-auth)     |
+| VITE_API_URL           | URL de la Business API          | http://localhost:3000            |
+| VITE_AUTH_API_URL      | URL del Auth Service            | http://localhost:3001            |
 
 ## Permisos
 
-Cada query y mutation de GraphQL requiere un permiso granular evaluado en tiempo real
-contra la tabla `RolePermission` (y posibles `PermissionOverride` por usuario).
+Cada query y mutation de GraphQL en la Business API requiere un permiso granular evaluado
+contra el caché local sincronizado vía Redis. Los permisos se gestionan desde el Auth Service.
 
-| Permiso                | Descripcion                 | Admin | Tecnico | Usuario |
+| Permiso                | Descripción                 | Admin | Técnico | Usuario |
 | ---------------------- | --------------------------- | ----- | ------- | ------- |
 | `incidents:create`     | Crear incidencias           | ✅    | ✅      | ✅      |
 | `incidents:read`       | Ver incidencias             | ✅    | ✅      | ✅      |
@@ -190,16 +234,16 @@ contra la tabla `RolePermission` (y posibles `PermissionOverride` por usuario).
 | `users:delete`         | Eliminar usuarios           | ✅    | ❌      | ❌      |
 | `roles:read`           | Ver roles y permisos        | ✅    | ❌      | ❌      |
 | `roles:manage`         | Crear/editar/eliminar roles | ✅    | ❌      | ❌      |
-| `dashboard:read`       | Ver dashboard y metricas    | ✅    | ✅      | ❌      |
+| `dashboard:read`       | Ver dashboard y métricas    | ✅    | ✅      | ❌      |
 | `reports:generate`     | Generar reportes PDF        | ✅    | ✅      | ❌      |
 | `reports:read`         | Ver reportes                | ✅    | ✅      | ❌      |
-| `settings:read`        | Ver configuracion           | ✅    | ❌      | ❌      |
-| `settings:update`      | Actualizar configuracion    | ✅    | ❌      | ❌      |
-| `catalogs:read`        | Ver catalogos               | ✅    | ✅      | ✅      |
-| `catalogs:manage`      | Gestionar catalogos         | ✅    | ❌      | ❌      |
+| `settings:read`        | Ver configuración           | ✅    | ❌      | ❌      |
+| `settings:update`      | Actualizar configuración    | ✅    | ❌      | ❌      |
+| `catalogs:read`        | Ver catálogos               | ✅    | ✅      | ✅      |
+| `catalogs:manage`      | Gestionar catálogos         | ✅    | ❌      | ❌      |
 | `feedback:read`        | Ver feedback                | ✅    | ✅      | ✅      |
 | `feedback:submit`      | Enviar feedback             | ✅    | ✅      | ✅      |
 
 > **Nota**: Las operaciones personales (`me`, `myIncidents`, `changePassword`, `myNotifications`, `myPermissions`)
-> no requieren permiso — solo autenticacion JWT.
-> Los permisos se pueden personalizar por usuario via `PermissionOverride` (ALLOW/DENY temporal).
+> no requieren permiso — solo autenticación JWT.
+> Los permisos se pueden personalizar por usuario vía `PermissionOverride` (ALLOW/DENY temporal).

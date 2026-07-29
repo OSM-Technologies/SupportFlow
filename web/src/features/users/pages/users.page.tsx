@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-table';
 import { useUsersQuery, useCreateUserMutation, useUpdateUserMutation, useChangePasswordMutation } from '@/features/users/api/users.api';
 import { useQuery } from '@apollo/client/react';
+import { authApolloClient } from '@/lib/auth-apollo';
 import { gql } from '@apollo/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,7 +40,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Plus, Search, Pencil, Key, Shield, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import api from '@/lib/axios';
+import authApi from '@/lib/auth-api';
 import { format } from 'date-fns';
 import type { User } from '@/features/shared/types';
 import { ROLE_LABELS, ROLE_COLORS } from '@/features/shared/constants';
@@ -69,7 +70,7 @@ export function UsersPage() {
   const [passwordTarget, setPasswordTarget] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState('');
 
-  const { data: rolesData } = useQuery(gql`query { roles { id name description } }`, { fetchPolicy: 'cache-and-network' });
+  const { data: rolesData } = useQuery(gql`query { roles { id name description } }`, { fetchPolicy: 'cache-and-network', client: authApolloClient });
   const roles = (rolesData as { roles?: Array<{ id: string; name: string; description: string }> })?.roles ?? [];
 
   const columns = [
@@ -79,11 +80,11 @@ export function UsersPage() {
       cell: (info) => {
         const avatarKey = info.row.original.avatarStorageKey;
         const initials = info.row.original.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) ?? '?';
-        const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+        const authApiUrl = import.meta.env.VITE_AUTH_API_URL ?? 'http://localhost:3001';
         return (
           <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
             {avatarKey ? (
-              <img src={`${apiUrl}/users/${info.row.original.id}/avatar`}
+              <img src={`${authApiUrl}/users/${info.row.original.id}/avatar`}
                 alt={info.row.original.name}
                 className="size-full object-cover"
               />
@@ -214,7 +215,7 @@ export function UsersPage() {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('userId', userId);
-      const res = await api.post('/users/avatar', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const res = await authApi.post('/users/avatar', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
       const key = (res.data as { avatarStorageKey: string }).avatarStorageKey;
       return key;
     } catch {

@@ -25,13 +25,13 @@ import { GqlAuthGuard } from '../../../infrastructure/graphql/guards/gql-auth.gu
 import { PermissionGuard } from '../../../infrastructure/graphql/guards/permission.guard';
 import { RequirePermission } from '../../../infrastructure/graphql/decorators/permission.decorator';
 import { CurrentUser } from '../../../infrastructure/graphql/decorators/current-user.decorator';
-import { UsersLoader } from '../../users/loaders/users.loader';
+import { UsersLoader } from '../../auth-cache/loaders/users.loader';
 import { CommentsLoader } from '../loaders/comments.loader';
-import { UserEntity } from '../../users/entities/user.entity';
+import { UserEntity } from '../../auth-cache/types/user.entity';
 import { IncidentStatus, IncidentPriority } from '../enums/incident.enums';
-import { UserDTO } from '../../users/types/user-dto.type';
+import { UserDTO } from '../../auth-cache/types/user-dto.type';
 import { CommentDTO } from '../types/comment-dto.type';
-import { PermissionsService } from '../../permissions/services/permissions.service';
+import { AuthCacheService } from '../../auth-cache/services/auth-cache.service';
 
 const PaginatedIncidentResponse = PaginatedResponse(IncidentEntity, 'Incident');
 
@@ -50,7 +50,7 @@ export class IncidentsResolver {
     private readonly incidentsService: IncidentsService,
     private readonly usersLoader: UsersLoader,
     private readonly commentsLoader: CommentsLoader,
-    private readonly permissionsService: PermissionsService,
+    private readonly authCache: AuthCacheService,
   ) {}
 
   @Query(() => PaginatedIncidentResponse, { name: 'incidents' })
@@ -87,7 +87,7 @@ export class IncidentsResolver {
 
     if (incident.createdById === user.id) return incident;
 
-    const hasReadPermission = await this.permissionsService.evaluate(user.id, 'incidents:read');
+    const hasReadPermission = await this.authCache.evaluate(user.id, 'incidents:read');
     if (!hasReadPermission) return null;
 
     return incident;

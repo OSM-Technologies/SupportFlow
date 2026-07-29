@@ -1,7 +1,7 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { GqlExecutionContext } from '@nestjs/graphql';
-import { PermissionsService } from '../../../modules/permissions/services/permissions.service';
+import { AuthCacheService } from '../../../modules/auth-cache/services/auth-cache.service';
 
 export const PERMISSION_KEY = 'requiredPermission';
 
@@ -9,7 +9,7 @@ export const PERMISSION_KEY = 'requiredPermission';
 export class PermissionGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
-    private permissionsService: PermissionsService,
+    private authCache: AuthCacheService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -25,6 +25,6 @@ export class PermissionGuard implements CanActivate {
 
     if (!user) return false;
 
-    return this.permissionsService.evaluate(user.id, requiredPermission);
+    return this.authCache.evaluate(user.id, requiredPermission);
   }
 }

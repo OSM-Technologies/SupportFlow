@@ -8,7 +8,6 @@ import { IncidentsService } from '../services/incidents.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { IncidentStatus, IncidentPriority } from '../enums/incident.enums';
-import { UserRole } from '../../users/enums/user-role.enum';
 
 describe('IncidentsService', () => {
   let service: IncidentsService;
@@ -33,7 +32,7 @@ describe('IncidentsService', () => {
     email: 'user@test.com',
     password: 'hashed',
     name: 'Test User',
-    role: UserRole.USER,
+    role: 'USER',
     isActive: true,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -44,7 +43,7 @@ describe('IncidentsService', () => {
     email: 'tech@test.com',
     password: 'hashed',
     name: 'Test Tech',
-    role: UserRole.TECHNICIAN,
+    role: 'TECHNICIAN',
     isActive: true,
     createdAt: new Date(),
     updatedAt: new Date(),

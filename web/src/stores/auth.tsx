@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import type { User, LoginCredentials, AuthTokens } from '@/features/auth/types/auth.types';
-import api from '@/lib/axios';
+import authApi from '@/lib/auth-api';
 
 interface AuthContextType {
   user: User | null;
@@ -44,7 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (credentials: LoginCredentials) => {
     setIsLoading(true);
     try {
-      const { data } = await api.post<AuthTokens>('/auth/login', credentials);
+      const { data } = await authApi.post<AuthTokens>('/auth/login', credentials);
 
       localStorage.setItem('accessToken', data.accessToken);
       localStorage.setItem('refreshToken', data.refreshToken);
@@ -52,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const tokenPayload = JSON.parse(atob(data.accessToken.split('.')[1]));
       const permissions = tokenPayload.permissions || [];
 
-      const { data: userData } = await api.get<User>('/auth/me', {
+      const { data: userData } = await authApi.get<User>('/auth/me', {
         headers: { Authorization: `Bearer ${data.accessToken}` },
       });
 
@@ -64,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await api.post('/auth/logout');
+      await authApi.post('/auth/logout');
     } catch {
       // ignore
     }
@@ -86,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
 
-    api.get<User>('/auth/me')
+    authApi.get<User>('/auth/me')
       .then(({ data }) => {
         if (!cancelled) setUser(data);
       })

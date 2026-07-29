@@ -1,0 +1,119 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+input ChangePasswordInput {
+  newPassword: String!
+}
+
+input CreateUserInput {
+  avatarStorageKey: String
+  email: String!
+  name: String!
+  password: String!
+  roleId: String!
+}
+
+"""Date custom scalar type"""
+scalar Date
+
+type Mutation {
+  changePassword(id: String!, input: ChangePasswordInput!): User!
+  createOverride(input: OverrideInput!, userId: String!): OverrideInfo!
+  createRole(input: RoleInput!): RoleInfo!
+  createUser(input: CreateUserInput!): User!
+  deleteRole(id: String!): Boolean!
+  removeOverride(id: String!): Boolean!
+  removeUser(id: String!): User!
+  updateRole(id: String!, input: RoleInput!): RoleInfo!
+  updateUser(id: String!, input: UpdateUserInput!): User!
+}
+
+type OverrideInfo {
+  currentUses: Float!
+  effect: String!
+  expiresAt: Date
+  id: ID!
+  maxUses: Float
+  permissionKey: String!
+  reason: String!
+  startsAt: Date
+}
+
+input OverrideInput {
+  effect: String!
+  expiresAt: Date
+  maxUses: Int
+  permissionId: String!
+  reason: String
+  startsAt: Date
+}
+
+type PaginatedUserResponse {
+  items: [User!]!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+type PermissionInfo {
+  category: String!
+  description: String!
+  id: ID!
+  key: String!
+}
+
+type Query {
+  me: User!
+  myPermissions: [String!]!
+  permissions: [PermissionInfo!]!
+  roles: [RoleInfo!]!
+  technicians: [User!]!
+  user(id: String!): User!
+  userEffectivePermissions(userId: String!): [PermissionInfo!]!
+  userOverrides(userId: String!): [OverrideInfo!]!
+  users(limit: Int! = 10, page: Int! = 1, role: UserRole, search: String): PaginatedUserResponse!
+}
+
+type RoleInfo {
+  color: String!
+  description: String!
+  id: ID!
+  name: String!
+  permissions: [PermissionInfo!]!
+}
+
+input RoleInput {
+  color: String
+  description: String
+  name: String!
+  permissionIds: [String!]!
+}
+
+input UpdateUserInput {
+  avatarStorageKey: String
+  email: String
+  isActive: Boolean
+  name: String
+  roleId: String
+}
+
+type User {
+  avatarStorageKey: String
+  createdAt: Date!
+  email: String!
+  id: ID!
+  isActive: Boolean!
+  name: String!
+  role: String!
+  roleId: String!
+  updatedAt: Date!
+}
+
+"""User roles in the system"""
+enum UserRole {
+  ADMIN
+  TECHNICIAN
+  USER
+}

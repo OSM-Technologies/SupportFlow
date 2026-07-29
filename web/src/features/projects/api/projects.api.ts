@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useApolloClient } from '@apollo/client/react';
 import { gql } from '@apollo/client';
+import { authApolloClient } from '@/lib/auth-apollo';
 
 const PROJECTS_QUERY = gql`
   query Projects {
@@ -112,7 +113,7 @@ export function useProjects() {
 }
 
 export function useUsersForSelect() {
-  return useQuery(USERS_FOR_SELECT, { fetchPolicy: 'cache-and-network' });
+  return useQuery(USERS_FOR_SELECT, { fetchPolicy: 'cache-and-network', client: authApolloClient });
 }
 
 export function useCreateProjectMutation() {

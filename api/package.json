@@ -44,6 +44,7 @@
     "graphql-subscriptions": "^3.0.0",
     "graphql-type-json": "^0.3.2",
     "graphql-ws": "^6.2.0",
+    "ioredis": "^5.11.1",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "passport": "^0.7.0",

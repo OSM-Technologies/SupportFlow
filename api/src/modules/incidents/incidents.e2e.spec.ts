@@ -3,11 +3,13 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { IncidentsResolver } from './graphql/incidents.resolver';
 import { IncidentsService } from './services/incidents.service';
-import { UsersService } from '../users/services/users.service';
-import { UsersLoader } from '../users/loaders/users.loader';
+import { UsersLoader } from '../../auth-cache/loaders/users.loader';
+import { UserCacheService } from '../../auth-cache/services/user-cache.service';
+import { AuthCacheService } from '../../auth-cache/services/auth-cache.service';
 import { CommentsLoader } from './loaders/comments.loader';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+
 describe('Incidents E2E Lifecycle (resolver)', () => {
   let resolver: IncidentsResolver;
   let prisma: any;
@@ -50,7 +52,7 @@ describe('Incidents E2E Lifecycle (resolver)', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        IncidentsResolver, IncidentsService, UsersService, UsersLoader, CommentsLoader,
+        IncidentsResolver, IncidentsService, UsersLoader, UserCacheService, AuthCacheService, CommentsLoader,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: JwtService, useValue: { verifyAsync: jest.fn(), signAsync: jest.fn().mockResolvedValue('token') } },
         { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue('test') } },

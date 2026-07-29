@@ -33,6 +33,35 @@ services:
       "
     restart: "no"
 
+  redis:
+    image: redis:7-alpine
+    container_name: supportflow-redis-dev
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  auth-api:
+    build:
+      context: ./api-auth
+    container_name: supportflow-auth-dev
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./api-auth/src:/app/src
+    environment:
+      DATABASE_URL: mongodb://mongodb:27017/supportflow
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: super-secret-access-key-change-in-production
+      JWT_REFRESH_SECRET: super-secret-refresh-key-change-in-production
+      JWT_ACCESS_EXPIRATION: 15m
+      JWT_REFRESH_EXPIRATION: 7d
+      PORT: 3001
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
   api:
     build:
       context: ./api
@@ -44,15 +73,16 @@ services:
       - storage-data-dev:/data/storage
     environment:
       DATABASE_URL: mongodb://mongodb:27017/supportflow
+      REDIS_URL: redis://redis:6379
       JWT_ACCESS_SECRET: super-secret-access-key-change-in-production
       JWT_REFRESH_SECRET: super-secret-refresh-key-change-in-production
-      JWT_ACCESS_EXPIRATION: 15m
-      JWT_REFRESH_EXPIRATION: 7d
       PORT: 3000
       STORAGE_ENDPOINT: /data/storage
     depends_on:
       mongodb:
         condition: service_healthy
+      redis:
+        condition: service_started
 
   web:
     build:
@@ -66,8 +96,10 @@ services:
       - ./web/vite.config.ts:/app/vite.config.ts
     environment:
       VITE_API_URL: http://localhost:3000
+      VITE_AUTH_API_URL: http://localhost:3001
     depends_on:
       - api
+      - auth-api
 
 volumes:
   mongo-data-dev:

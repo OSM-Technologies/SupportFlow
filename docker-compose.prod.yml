@@ -32,6 +32,33 @@ services:
       "
     restart: "no"
 
+  redis:
+    image: redis:7-alpine
+    container_name: supportflow-redis-prod
+    restart: unless-stopped
+
+  auth-api:
+    build:
+      context: ./api-auth
+      dockerfile: Dockerfile.prod
+    container_name: supportflow-auth-prod
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: mongodb://mongodb:27017/supportflow
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-in-production}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-in-production}
+      JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-15m}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-7d}
+      PORT: 3001
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
   api:
     build:
       context: ./api
@@ -41,14 +68,15 @@ services:
       - "3000:3000"
     environment:
       DATABASE_URL: mongodb://mongodb:27017/supportflow
+      REDIS_URL: redis://redis:6379
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-in-production}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-in-production}
-      JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-15m}
-      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-7d}
       PORT: 3000
     depends_on:
       mongodb:
         condition: service_healthy
+      redis:
+        condition: service_started
     restart: unless-stopped
 
   web:
@@ -57,11 +85,13 @@ services:
       dockerfile: Dockerfile.prod
       args:
         VITE_API_URL: /api
+        VITE_AUTH_API_URL: /auth-api
     container_name: supportflow-web-prod
     ports:
       - "80:80"
     depends_on:
       - api
+      - auth-api
     restart: unless-stopped
 
 volumes:

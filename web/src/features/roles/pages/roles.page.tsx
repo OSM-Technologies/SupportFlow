@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useApolloClient } from '@apollo/client/react';
+import { useQuery, useMutation } from '@apollo/client/react';
 import { gql } from '@apollo/client';
+import { authApolloClient } from '@/lib/auth-apollo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -14,7 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 
-const ROLES_QUERY = gql`query Roles { roles { id name description isSystem permissions { id key description category } } }`;
+const ROLES_QUERY = gql`query Roles { roles { id name description permissions { id key description category } } }`;
 const PERMISSIONS_QUERY = gql`query Permissions { permissions { id key description category } }`;
 const CREATE_ROLE = gql`mutation CreateRole($input: RoleInput!) { createRole(input: $input) { id name description permissions { id key } } }`;
 const UPDATE_ROLE = gql`mutation UpdateRole($id: String!, $input: RoleInput!) { updateRole(id: $id, input: $input) { id name description permissions { id key } } }`;
@@ -23,16 +24,15 @@ const DELETE_ROLE = gql`mutation DeleteRole($id: String!) { deleteRole(id: $id) 
 const categoryLabels: Record<string, string> = { incidents: 'Incidencias', users: 'Usuarios', roles: 'Roles', dashboard: 'Dashboard', reports: 'Reportes', settings: 'Configuración', general: 'General' };
 
 export function RolesPage() {
-  const client = useApolloClient();
-  const { data: rolesData, loading } = useQuery(ROLES_QUERY);
-  const { data: permsData } = useQuery(PERMISSIONS_QUERY);
+  const { data: rolesData, loading } = useQuery(ROLES_QUERY, { client: authApolloClient });
+  const { data: permsData } = useQuery(PERMISSIONS_QUERY, { client: authApolloClient });
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRole, setEditingRole] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', description: '' });
   const [selectedPerms, setSelectedPerms] = useState<string[]>([]);
-  const [createRoleMutate] = useMutation(CREATE_ROLE, { onCompleted: () => { client.refetchQueries({ include: ['Roles'] }); toast.success('Rol creado'); setDialogOpen(false); }, onError: (e) => toast.error(e.message) });
-  const [updateRoleMutate] = useMutation(UPDATE_ROLE, { onCompleted: () => { client.refetchQueries({ include: ['Roles'] }); toast.success('Rol actualizado'); setDialogOpen(false); }, onError: (e) => toast.error(e.message) });
-  const [deleteRoleMutate] = useMutation(DELETE_ROLE, { onCompleted: () => { client.refetchQueries({ include: ['Roles'] }); toast.success('Rol eliminado'); }, onError: (e) => toast.error(e.message) });
+  const [createRoleMutate] = useMutation(CREATE_ROLE, { client: authApolloClient, onCompleted: () => { authApolloClient.refetchQueries({ include: ['Roles'] }); toast.success('Rol creado'); setDialogOpen(false); }, onError: (e) => toast.error(e.message) });
+  const [updateRoleMutate] = useMutation(UPDATE_ROLE, { client: authApolloClient, onCompleted: () => { authApolloClient.refetchQueries({ include: ['Roles'] }); toast.success('Rol actualizado'); setDialogOpen(false); }, onError: (e) => toast.error(e.message) });
+  const [deleteRoleMutate] = useMutation(DELETE_ROLE, { client: authApolloClient, onCompleted: () => { authApolloClient.refetchQueries({ include: ['Roles'] }); toast.success('Rol eliminado'); }, onError: (e) => toast.error(e.message) });
 
   const roles = (rolesData as { roles?: Array<{ id: string; name: string; description: string; isSystem: boolean; permissions: Array<{ id: string; key: string; description: string; category: string }> }> })?.roles ?? [];
   const permissions = (permsData as { permissions?: Array<{ id: string; key: string; description: string; category: string }> })?.permissions ?? [];
@@ -65,13 +65,15 @@ export function RolesPage() {
         <CardHeader><CardTitle className="text-base">Roles</CardTitle></CardHeader>
         <CardContent>
           {loading ? <Skeleton className="h-20" /> : (
-            <Table><TableHeader><TableRow><TableHead>Nombre</TableHead><TableHead>Descripción</TableHead><TableHead>Permisos</TableHead><TableHead>Tipo</TableHead><TableHead /></TableRow></TableHeader>
+            <Table><TableHeader><TableRow><TableHead>Nombre</TableHead><TableHead>Descripción</TableHead><TableHead>Permisos</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>
-                {roles.map((r) => (<TableRow key={r.id}><TableCell className="font-medium">{r.name}</TableCell><TableCell>{r.description}</TableCell><TableCell><div className="flex flex-wrap gap-1">{r.permissions.slice(0, 5).map(p => (<Badge key={p.id} variant="secondary" className="text-xs">{p.key}</Badge>))}{r.permissions.length > 5 && <Badge variant="outline" className="text-xs">+{r.permissions.length - 5}</Badge>}</div></TableCell><TableCell>{r.isSystem ? <Badge>Sistema</Badge> : <Badge variant="outline">Personalizado</Badge>}</TableCell>
+                {roles.map((r) => (
+                  <TableRow key={r.id}><TableCell className="font-medium">{r.name}</TableCell><TableCell>{r.description}</TableCell><TableCell><div className="flex flex-wrap gap-1">{r.permissions.slice(0, 5).map(p => (<Badge key={p.id} variant="secondary" className="text-xs">{p.key}</Badge>))}{r.permissions.length > 5 && <Badge variant="outline" className="text-xs">+{r.permissions.length - 5}</Badge>}</div></TableCell>
                   <TableCell><div className="flex gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => openEdit(r)} disabled={r.isSystem}><Pencil className="size-4" /></Button>
-                    <Button variant="ghost" size="icon" onClick={() => handleDelete(r.id, r.name)} disabled={r.isSystem}><Trash2 className="size-4 text-red-500" /></Button>
-                  </div></TableCell></TableRow>))}
+                    <Button variant="ghost" size="icon" onClick={() => openEdit(r)}><Pencil className="size-4" /></Button>
+                    <Button variant="ghost" size="icon" onClick={() => handleDelete(r.id, r.name)}><Trash2 className="size-4 text-red-500" /></Button>
+                  </div></TableCell></TableRow>
+                ))}
               </TableBody>
             </Table>
           )}

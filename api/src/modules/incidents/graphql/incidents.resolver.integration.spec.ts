@@ -3,13 +3,13 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { IncidentsResolver } from '../graphql/incidents.resolver';
 import { IncidentsService } from '../services/incidents.service';
-import { UsersService } from '../../users/services/users.service';
-import { UsersLoader } from '../../users/loaders/users.loader';
+import { UsersLoader } from '../../auth-cache/loaders/users.loader';
+import { UserCacheService } from '../../auth-cache/services/user-cache.service';
+import { AuthCacheService } from '../../auth-cache/services/auth-cache.service';
 import { CommentsLoader } from '../loaders/comments.loader';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { IncidentStatus, IncidentPriority } from '../enums/incident.enums';
-import { UserRole } from '../../users/enums/user-role.enum';
 
 describe('IncidentsResolver (integration)', () => {
   let resolver: IncidentsResolver;
@@ -62,7 +62,7 @@ describe('IncidentsResolver (integration)', () => {
         id: 'user-1',
         email: 'user@test.com',
         name: 'Test User',
-        role: UserRole.USER,
+        roleId: 'role-u',
         isActive: true,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -72,7 +72,7 @@ describe('IncidentsResolver (integration)', () => {
           id: 'user-1',
           email: 'user@test.com',
           name: 'Test User',
-          role: UserRole.USER,
+          roleId: 'role-u',
           isActive: true,
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -86,8 +86,9 @@ describe('IncidentsResolver (integration)', () => {
       providers: [
         IncidentsResolver,
         IncidentsService,
-        UsersService,
         UsersLoader,
+        UserCacheService,
+        AuthCacheService,
         CommentsLoader,
         {
           provide: PrismaService,
@@ -166,7 +167,7 @@ describe('IncidentsResolver (integration)', () => {
 
   describe('getCreatedBy (ResolveField)', () => {
     it('should resolve createdBy via loader', async () => {
-      const result = await resolver.getCreatedBy(mockIncident);
+      const result = await resolver.getCreatedBy(mockIncident as any);
       expect(result).toBeDefined();
       expect(result?.email).toBe('user@test.com');
     });
@@ -174,7 +175,7 @@ describe('IncidentsResolver (integration)', () => {
 
   describe('getAssignedTo (ResolveField)', () => {
     it('should return null when no assignedToId', async () => {
-      const result = await resolver.getAssignedTo(mockIncident);
+      const result = await resolver.getAssignedTo(mockIncident as any);
       expect(result).toBeNull();
     });
 
@@ -185,14 +186,14 @@ describe('IncidentsResolver (integration)', () => {
           id: 'tech-1',
           email: 'tech@test.com',
           name: 'Tech',
-          role: UserRole.TECHNICIAN,
+          roleId: 'role-t',
           isActive: true,
           createdAt: new Date(),
           updatedAt: new Date(),
         },
       ]);
 
-      const result = await resolver.getAssignedTo(assigned);
+      const result = await resolver.getAssignedTo(assigned as any);
       expect(result).toBeDefined();
       expect(result?.email).toBe('tech@test.com');
     });
