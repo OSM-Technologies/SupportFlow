@@ -1,0 +1,19 @@
+metadata_dir = "/meta"
+data_dir = "/data"
+db_engine = "lmdb"
+rpc_bind_addr = "0.0.0.0:3901"
+rpc_secret = "e9ddff22dd3e89735d9a90a36618a50a144cf9a32e635042428485a2fd9a08ee"
+
+replication_mode = "1"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "0.0.0.0:3900"
+
+[s3_web]
+bind_addr = "0.0.0.0:3903"
+root_domain = ""
+
+[admin]
+api_bind_addr = "0.0.0.0:3902"
+admin_token = "garage-admin-token-dev"

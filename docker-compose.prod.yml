@@ -1,16 +1,4 @@
 services:
-  minio:
-    image: minio/minio:latest
-    container_name: supportflow-minio-prod
-    volumes:
-      - minio-data-prod:/data
-    environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
-    command: server /data --console-address ":9001"
-    restart: unless-stopped
-
-
   mongodb:
     image: mongo:8
     container_name: supportflow-mongo-prod
@@ -71,6 +59,21 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  garage:
+    image: dxflrs/garage:v1.0.1
+    container_name: supportflow-garage-prod
+    ports:
+      - "3900:3900"
+      - "3902:3902"
+    volumes:
+      - ./docker/garage/config.toml:/etc/garage.toml:ro
+      - garage-meta-prod:/meta
+      - garage-data-prod:/data
+    environment:
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-garage-admin-token-prod}
+      GARAGE_CONFIG_FILE: /etc/garage.toml
+    restart: unless-stopped
+
   api:
     build:
       context: ./api
@@ -84,15 +87,18 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-in-production}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-in-production}
       PORT: 3000
-      S3_ENDPOINT: http://minio:9000
-      S3_REGION: ${S3_REGION:-us-east-1}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
-      S3_BUCKET: ${S3_BUCKET:-supportflow}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-http://garage:3900}
+      STORAGE_REGION: ${STORAGE_REGION:-garage}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-s3-access-key-prod}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-s3-secret-key-prod}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-supportflow-attachments}
+      STORAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-garage-admin-token-prod}
     depends_on:
       mongodb:
         condition: service_healthy
       redis:
+        condition: service_started
+      garage:
         condition: service_started
     restart: unless-stopped
 
@@ -113,4 +119,5 @@ services:
 
 volumes:
   mongo-data-prod:
-  minio-data-prod:
+  garage-meta-prod:
+  garage-data-prod:

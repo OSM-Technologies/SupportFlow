@@ -36,20 +36,8 @@ services:
   redis:
     image: redis:7-alpine
     container_name: supportflow-redis-dev
-    restart: unless-stopped
-
-  minio:
-    image: minio/minio:latest
-    container_name: supportflow-minio-dev
     ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - minio-data-dev:/data
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    command: server /data --console-address ":9001"
+      - "6379:6379"
     restart: unless-stopped
 
   auth-api:
@@ -60,6 +48,7 @@ services:
       - "3001:3001"
     volumes:
       - ./api-auth/src:/app/src
+      - avatar-data-dev:/data/avatars
     environment:
       DATABASE_URL: mongodb://mongodb:27017/supportflow
       REDIS_URL: redis://redis:6379
@@ -82,22 +71,34 @@ services:
       - "3000:3000"
     volumes:
       - ./api/src:/app/src
+      - storage-data-dev:/data/storage
     environment:
       DATABASE_URL: mongodb://mongodb:27017/supportflow
       REDIS_URL: redis://redis:6379
       JWT_ACCESS_SECRET: super-secret-access-key-change-in-production
       JWT_REFRESH_SECRET: super-secret-refresh-key-change-in-production
       PORT: 3000
-      S3_ENDPOINT: http://minio:9000
-      S3_REGION: us-east-1
-      S3_ACCESS_KEY: minioadmin
-      S3_SECRET_KEY: minioadmin
-      S3_BUCKET: supportflow
+      STORAGE_ENDPOINT: /data/storage
     depends_on:
       mongodb:
         condition: service_healthy
       redis:
         condition: service_started
+
+  garage:
+    image: dxflrs/garage:v1.0.1
+    container_name: supportflow-garage-dev
+    ports:
+      - "3900:3900"
+      - "3902:3902"
+    volumes:
+      - ./docker/garage/config.toml:/etc/garage.toml:ro
+      - garage-meta-dev:/meta
+      - garage-data-dev:/data
+    environment:
+      GARAGE_ADMIN_TOKEN: garage-admin-token-dev
+      GARAGE_CONFIG_FILE: /etc/garage.toml
+    restart: unless-stopped
 
   web:
     build:
@@ -118,4 +119,7 @@ services:
 
 volumes:
   mongo-data-dev:
-  minio-data-dev:
+  storage-data-dev:
+  garage-meta-dev:
+  garage-data-dev:
+  avatar-data-dev:

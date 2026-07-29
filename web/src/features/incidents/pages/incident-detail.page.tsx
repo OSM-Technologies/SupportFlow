@@ -27,7 +27,7 @@ export function IncidentDetailPage() {
   const { user } = useAuth();
   const { incidentId } = useParams({ from: '/app/incidents/$incidentId' });
   const navigate = useNavigate();
-  const { data, loading: isLoading } = useIncidentQuery(incidentId);
+  const { data, loading: isLoading, refetch } = useIncidentQuery(incidentId);
   const [updateStatusMutate] = useUpdateStatusMutation();
   const [addCommentMutate, { loading: commentLoading }] = useAddCommentMutation();
   const { data: eventsData } = useIncidentEvents(incidentId);
@@ -72,7 +72,7 @@ export function IncidentDetailPage() {
   if (!incident) return null;
 
   const handleAddComment = async () => { if (!comment.trim()) return; await addCommentMutate({ variables: { input: { content: comment, incidentId } } }); setComment(''); };
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (!file) return; setUploading(true); try { const fd = new FormData(); fd.append('file', file); await api.post(`/incidents/${incidentId}/attachments`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }); toast.success('Archivo subido'); window.location.reload(); } catch { toast.error('Error al subir archivo'); } finally { setUploading(false); } };
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (!file) return; setUploading(true); try { const fd = new FormData(); fd.append('file', file); await api.post(`/incidents/${incidentId}/attachments`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }); toast.success('Archivo subido'); refetch(); } catch { toast.error('Error al subir archivo'); } finally { setUploading(false); } };
 
   const eventLabel: Record<string, string> = { CREATED: 'Creada', STATUS_CHANGED: 'Cambio de estado', ASSIGNED: 'Asignada', UNASSIGNED: 'Desasignada', COMMENT_ADDED: 'Comentario', RESOLVED: 'Resuelta', CLOSED: 'Cerrada', REOPENED: 'Reabierta', PRIORITY_CHANGED: 'Cambio de prioridad' };
 
