@@ -122,7 +122,7 @@ export function IncidentDetailPage() {
             <CardContent className="space-y-4">
               {(!incident.comments || incident.comments.length === 0) && <p className="py-8 text-center text-sm text-muted-foreground">No hay comentarios</p>}
               {incident.comments?.map((c) => (
-                <div key={c.id} className="flex gap-3"><Avatar className="size-8"><AvatarFallback className="text-xs">{(c.authorId ?? '').slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
+                <div key={c.id} className="flex gap-3"><Avatar className="size-8"><AvatarFallback className="text-xs">{c.author?.name ? c.author.name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2) : 'U'}</AvatarFallback></Avatar>
                   <div className="flex-1"><div className="rounded-lg border p-3"><p className="text-sm">{c.content}</p></div><p className="mt-1 text-xs text-muted-foreground">{format(new Date(c.createdAt), 'dd/MM/yyyy HH:mm')}</p></div>
                 </div>
               ))}

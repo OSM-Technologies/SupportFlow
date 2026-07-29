@@ -68,6 +68,7 @@ type CategoryCount {
 }
 
 type Comment {
+  author: User
   authorId: String!
   content: String!
   createdAt: Date!

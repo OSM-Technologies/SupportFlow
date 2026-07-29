@@ -282,7 +282,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               <div className="relative flex size-8 shrink-0 overflow-hidden rounded-full">
                 {user?.avatarStorageKey ? (
                   <img
-                    src={`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000'}/users/${user.id}/avatar`}
+                    src={`${import.meta.env.VITE_AUTH_API_URL ?? 'http://localhost:3001'}/users/${user.id}/avatar`}
                     alt={user.name}
                     className="size-full object-cover"
                   />
@@ -306,7 +306,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                     <div className="relative flex size-10 shrink-0 overflow-hidden rounded-full">
                       {user?.avatarStorageKey ? (
                         <img
-                          src={`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000'}/users/${user.id}/avatar`}
+                          src={`${import.meta.env.VITE_AUTH_API_URL ?? 'http://localhost:3001'}/users/${user.id}/avatar`}
                           alt={user.name}
                           className="size-full object-cover"
                         />

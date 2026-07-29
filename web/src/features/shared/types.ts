@@ -38,6 +38,7 @@ export interface Comment {
   incidentId: string;
   createdAt: string;
   updatedAt: string;
+  author?: { id: string; name: string; email: string };
 }
 
 export interface PaginatedIncidents {

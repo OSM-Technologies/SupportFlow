@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { Plus, Pencil } from 'lucide-react';
+import { useAuth } from '@/stores/auth';
 
 interface CatalogItem { id: string; name: string; description?: string | null; isActive?: boolean; order?: number; color?: string | null; responseTimeTarget?: number | null; }
 
@@ -19,6 +20,7 @@ function CatalogSection({ title, items, loading, onCreate, onUpdate, colorKey }:
   onUpdate: (id: string, data: Record<string, unknown>) => Promise<void>;
   colorKey?: string;
 }) {
+  const canManage = useAuth().user?.permissions?.includes('catalogs:manage') ?? false;
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: '', description: '', color: '' });
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -37,7 +39,8 @@ function CatalogSection({ title, items, loading, onCreate, onUpdate, colorKey }:
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-base">{title}</CardTitle>
-        <Button size="sm" className="gap-1" onClick={openCreate}><Plus className="size-3" />Agregar</Button>
+        {canManage && <Button size="sm" className="gap-1" onClick={openCreate}><Plus className="size-3" />Agregar</Button>}
+        {!canManage && <span className="text-xs text-muted-foreground">Solo lectura</span>}
       </CardHeader>
       <CardContent>
         {loading ? <Skeleton className="h-20" /> : (
@@ -50,8 +53,8 @@ function CatalogSection({ title, items, loading, onCreate, onUpdate, colorKey }:
                   {colorKey && item.color && <Badge variant="outline" className="ml-2 text-xs" style={{ borderColor: item.color, color: item.color }}>{item.color}</Badge>}
                 </div>
                 <div className="flex items-center gap-2">
-                  <Switch checked={item.isActive !== false} onCheckedChange={(v) => onUpdate(item.id, { isActive: v })} />
-                  <Button variant="ghost" size="icon" onClick={() => openEdit(item)}><Pencil className="size-3" /></Button>
+                  {canManage && <Switch checked={item.isActive !== false} onCheckedChange={(v) => onUpdate(item.id, { isActive: v })} />}
+                  {canManage && <Button variant="ghost" size="icon" onClick={() => openEdit(item)}><Pencil className="size-3" /></Button>}
                 </div>
               </div>
             ))}
