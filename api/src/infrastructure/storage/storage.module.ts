@@ -3,7 +3,8 @@ import { S3StorageService } from './s3-storage.service';
 import { LocalStorageService } from './local-storage.service';
 import { STORAGE_SERVICE } from './storage.interface';
 
-const USE_LOCAL = (process.env.STORAGE_ENDPOINT ?? '').startsWith('/');
+const storageEndpoint = process.env.S3_ENDPOINT || process.env.STORAGE_ENDPOINT || '';
+const USE_LOCAL = storageEndpoint === '' || storageEndpoint.startsWith('/');
 
 @Global()
 @Module({
