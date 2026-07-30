@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { ArrowLeft, Send, Paperclip, Download, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
@@ -122,7 +122,7 @@ export function IncidentDetailPage() {
             <CardContent className="space-y-4">
               {(!incident.comments || incident.comments.length === 0) && <p className="py-8 text-center text-sm text-muted-foreground">No hay comentarios</p>}
               {incident.comments?.map((c) => (
-                <div key={c.id} className="flex gap-3"><Avatar className="size-8"><AvatarFallback className="text-xs">{c.author?.name ? c.author.name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2) : 'U'}</AvatarFallback></Avatar>
+                <div key={c.id} className="flex gap-3"><Avatar className="size-8"><AvatarImage src={c.author?.id ? `${import.meta.env.VITE_AUTH_API_URL ?? 'http://localhost:3001'}/users/${c.author.id}/avatar` : undefined} alt={c.author?.name ?? ''} /><AvatarFallback className="text-xs">{c.author?.name ? c.author.name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2) : 'U'}</AvatarFallback></Avatar>
                   <div className="flex-1"><div className="rounded-lg border p-3"><p className="text-sm">{c.content}</p></div><p className="mt-1 text-xs text-muted-foreground">{format(new Date(c.createdAt), 'dd/MM/yyyy HH:mm')}</p></div>
                 </div>
               ))}
