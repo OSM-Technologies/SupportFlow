@@ -10,7 +10,7 @@ import { IsString, IsOptional, IsBoolean, IsInt } from 'class-validator';
 @ObjectType('CatalogCategory') class CatalogCategoryType { @Field(() => ID) id: string; @Field() name: string; @Field({ nullable: true }) description?: string; @Field() isActive: boolean; @Field() order: number; }
 @ObjectType('CatalogSubcategory') class CatalogSubcategoryType { @Field(() => ID) id: string; @Field() name: string; @Field({ nullable: true }) description?: string; @Field() isActive: boolean; @Field() categoryId: string; }
 @ObjectType('CatalogStatus') class CatalogStatusType { @Field(() => ID) id: string; @Field() name: string; @Field({ nullable: true }) description?: string; @Field() order: number; }
-@ObjectType('CatalogPriority') class CatalogPriorityType { @Field(() => ID) id: string; @Field() name: string; @Field({ nullable: true }) description?: string; @Field() order: number; @Field({ nullable: true }) responseTimeTarget?: number; }
+@ObjectType('CatalogPriority') class CatalogPriorityType { @Field(() => ID) id: string; @Field() name: string; @Field({ nullable: true }) description?: string; @Field({ nullable: true }) color?: string; @Field() order: number; @Field({ nullable: true }) responseTimeTarget?: number; }
 @ObjectType('CatalogTag') class CatalogTagType { @Field(() => ID) id: string; @Field() name: string; @Field({ nullable: true }) color?: string; @Field() isActive: boolean; }
 
 @InputType() class SubcatInput {

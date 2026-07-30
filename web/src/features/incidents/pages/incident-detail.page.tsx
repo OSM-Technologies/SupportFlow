@@ -59,13 +59,14 @@ export function IncidentDetailPage() {
   const events = (eventsData as { incidentEvents?: EventInfo[] })?.incidentEvents ?? [];
 
   const { data: stData } = useQuery(gql`query { catalogStatuses { id name } }`, { fetchPolicy: 'cache-and-network' });
-  const { data: prData } = useQuery(gql`query { catalogPriorities { id name } }`, { fetchPolicy: 'cache-and-network' });
+  const { data: prData } = useQuery(gql`query { catalogPriorities { id name color } }`, { fetchPolicy: 'cache-and-network' });
   const { data: catData } = useQuery(gql`query { catalogCategories { id name } }`, { fetchPolicy: 'cache-and-network' });
   const statuses = (stData as { catalogStatuses?: Array<{ id: string; name: string }> })?.catalogStatuses ?? [];
-  const priorities = (prData as { catalogPriorities?: Array<{ id: string; name: string }> })?.catalogPriorities ?? [];
+  const priorities = (prData as { catalogPriorities?: Array<{ id: string; name: string; color?: string }> })?.catalogPriorities ?? [];
   const categories = (catData as { catalogCategories?: Array<{ id: string; name: string }> })?.catalogCategories ?? [];
   const statusMap = useMemo(() => { const m: Record<string, string> = {}; statuses.forEach(s => { m[s.id] = s.name }); return m; }, [statuses]);
   const priorityMap = useMemo(() => { const m: Record<string, string> = {}; priorities.forEach(p => { m[p.id] = p.name }); return m; }, [priorities]);
+  const priorityColorMap = useMemo(() => { const m: Record<string, string> = {}; priorities.forEach(p => { if (p.color) m[p.id] = p.color }); return m; }, [priorities]);
   const categoryMap = useMemo(() => { const m: Record<string, string> = {}; categories.forEach(c => { m[c.id] = c.name }); return m; }, [categories]);
 
   if (isLoading) return <div className="space-y-6"><Skeleton className="h-8 w-64" /><Skeleton className="h-64 rounded-lg" /></div>;
@@ -83,7 +84,7 @@ export function IncidentDetailPage() {
         <div className="flex-1"><h1 className="text-2xl font-bold">{incident.title}</h1>
           <div className="mt-2 flex flex-wrap gap-2">
             <Badge variant="secondary">{statusMap[incident.statusId] ?? incident.statusId}</Badge>
-            <Badge variant="secondary">{priorityMap[incident.priorityId] ?? incident.priorityId}</Badge>
+            <Badge variant="secondary" style={priorityColorMap[incident.priorityId] ? { borderColor: priorityColorMap[incident.priorityId], color: priorityColorMap[incident.priorityId] } : undefined}>{priorityMap[incident.priorityId] ?? incident.priorityId}</Badge>
             <Badge variant="outline">{categoryMap[incident.categoryId] ?? incident.categoryId}</Badge>
           </div>
         </div>

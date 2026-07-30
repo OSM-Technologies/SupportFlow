@@ -64,11 +64,12 @@ export function IncidentsPage() {
   const { data: prData } = usePriorities();
   const { data: stData } = useQuery(gql`query { catalogStatuses { id name } }`, { fetchPolicy: 'cache-and-network' });
   const categories = (catData as { catalogCategories?: Array<{ id: string; name: string }> })?.catalogCategories;
-  const priorities = (prData as { catalogPriorities?: Array<{ id: string; name: string }> })?.catalogPriorities;
+  const priorities = (prData as { catalogPriorities?: Array<{ id: string; name: string; color?: string }> })?.catalogPriorities;
   const statuses = (stData as { catalogStatuses?: Array<{ id: string; name: string }> })?.catalogStatuses;
 
   const statusMap = useMemo(() => { const m: Record<string, string> = {}; statuses?.forEach(s => { m[s.id] = s.name }); return m; }, [statuses]);
   const priorityMap = useMemo(() => { const m: Record<string, string> = {}; priorities?.forEach(p => { m[p.id] = p.name }); return m; }, [priorities]);
+  const priorityColorMap = useMemo(() => { const m: Record<string, string> = {}; priorities?.forEach(p => { if (p.color) m[p.id] = p.color }); return m; }, [priorities]);
   const categoryMap = useMemo(() => { const m: Record<string, string> = {}; categories?.forEach(c => { m[c.id] = c.name }); return m; }, [categories]);
 
   const data = hasIncidentsRead
@@ -81,13 +82,16 @@ export function IncidentsPage() {
   const columns = useMemo(() => [
     columnHelper.accessor('title', { header: 'Titulo', cell: (info) => (<button type="button" className="text-left font-medium text-primary hover:underline" onClick={() => navigate({ to: '/incidents/$incidentId', params: { incidentId: info.row.original.id } })}>{info.getValue()}</button>) }),
     columnHelper.accessor('statusId', { header: 'Estado', cell: (info) => (<Badge variant="secondary">{statusMap[info.getValue()] ?? info.getValue()}</Badge>) }),
-    columnHelper.accessor('priorityId', { header: 'Prioridad', cell: (info) => (<Badge variant="secondary">{priorityMap[info.getValue()] ?? info.getValue()}</Badge>) }),
+    columnHelper.accessor('priorityId', { header: 'Prioridad', cell: (info) => {
+      const color = priorityColorMap[info.getValue()];
+      return <Badge variant="secondary" style={color ? { borderColor: color, color } : undefined}>{priorityMap[info.getValue()] ?? info.getValue()}</Badge>;
+    } }),
     columnHelper.accessor('categoryId', { header: 'Categoria', cell: (info) => categoryMap[info.getValue()] ?? info.getValue() }),
     columnHelper.accessor('createdBy', { header: 'Creado por', cell: (info) => (info.getValue() as { name: string } | null)?.name ?? '—' }),
     columnHelper.accessor('assignedTo', { header: 'Asignado a', cell: (info) => (info.getValue() as { name: string } | null)?.name ?? 'Sin asignar' }),
     columnHelper.accessor('createdAt', { header: 'Fecha', cell: (info) => format(new Date(info.getValue() as string), 'dd/MM/yyyy') }),
     columnHelper.display({ id: 'actions', header: '', cell: (info) => (<Button variant="ghost" size="icon" onClick={() => navigate({ to: '/incidents/$incidentId', params: { incidentId: info.row.original.id } })}><Eye className="size-4" /></Button>) }),
-  ], [navigate, statusMap, priorityMap, categoryMap]);
+  ], [navigate, statusMap, priorityMap, priorityColorMap, categoryMap]);
 
   const table = useReactTable({ data: data?.items ?? [], columns, pageCount: data?.totalPages ?? 0, state: { pagination, sorting, columnFilters }, onPaginationChange: setPagination, onSortingChange: setSorting, onColumnFiltersChange: setColumnFilters, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(), getFilteredRowModel: getFilteredRowModel(), manualPagination: true, manualSorting: true, manualFiltering: true });
 

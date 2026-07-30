@@ -3,6 +3,32 @@ import { emitSessionExpired } from '@/lib/auth-events';
 
 const AUTH_API_URL = import.meta.env.VITE_AUTH_API_URL || 'http://localhost:3001';
 
+let isRefreshing = false;
+let pendingOperations: Array<(token: string) => void> = [];
+
+function resolvePendingOperations(token: string) {
+  for (const resolve of pendingOperations) resolve(token);
+  pendingOperations = [];
+}
+
+function rejectPendingOperations() {
+  pendingOperations = [];
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = localStorage.getItem('refreshToken');
+  if (!refreshToken) return null;
+
+  try {
+    const { data } = await axios.post(`${AUTH_API_URL}/auth/refresh`, { refreshToken });
+    localStorage.setItem('accessToken', data.accessToken);
+    localStorage.setItem('refreshToken', data.refreshToken);
+    return data.accessToken;
+  } catch {
+    return null;
+  }
+}
+
 const authApi = axios.create({
   baseURL: AUTH_API_URL,
   withCredentials: false,
@@ -29,8 +55,8 @@ authApi.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
 
-      const refreshToken = localStorage.getItem('refreshToken');
-      if (!refreshToken) {
+      const storedRefreshToken = localStorage.getItem('refreshToken');
+      if (!storedRefreshToken) {
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
@@ -38,23 +64,31 @@ authApi.interceptors.response.use(
         return Promise.reject(error);
       }
 
-      try {
-        const { data } = await axios.post(`${AUTH_API_URL}/auth/refresh`, {
-          refreshToken,
+      if (!isRefreshing) {
+        isRefreshing = true;
+        const newToken = await refreshAccessToken();
+        isRefreshing = false;
+
+        if (newToken) {
+          resolvePendingOperations(newToken);
+          originalRequest.headers.Authorization = `Bearer ${newToken}`;
+          return authApi(originalRequest);
+        } else {
+          rejectPendingOperations();
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('refreshToken');
+          localStorage.removeItem('user');
+          emitSessionExpired();
+          return Promise.reject(error);
+        }
+      }
+
+      return new Promise((resolve) => {
+        pendingOperations.push((token: string) => {
+          originalRequest.headers.Authorization = `Bearer ${token}`;
+          resolve(authApi(originalRequest));
         });
-
-        localStorage.setItem('accessToken', data.accessToken);
-        localStorage.setItem('refreshToken', data.refreshToken);
-
-        originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;
-        return authApi(originalRequest);
-      } catch {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
-        emitSessionExpired();
-        return Promise.reject(error);
-      }
+      });
     }
 
     return Promise.reject(error);

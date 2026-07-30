@@ -167,6 +167,15 @@ export function UsersPage() {
     manualPagination: true,
   });
 
+  const validatePassword = (pw: string): string | null => {
+    if (pw.length < 8) return 'La contraseña debe tener al menos 8 caracteres';
+    if (!/[A-Z]/.test(pw)) return 'Debe contener al menos una mayúscula';
+    if (!/[a-z]/.test(pw)) return 'Debe contener al menos una minúscula';
+    if (!/[0-9]/.test(pw)) return 'Debe contener al menos un número';
+    if (!/[^A-Za-z0-9]/.test(pw)) return 'Debe contener al menos un caracter especial';
+    return null;
+  };
+
   const handleSave = async () => {
     if (editingUser) {
       const { password: _p, ...rest } = form;
@@ -176,7 +185,10 @@ export function UsersPage() {
       }
       await updateUserMutate({ variables: { id: editingUser.id, input: rest } });
     } else {
+      const pwError = validatePassword(form.password);
+      if (pwError) { toast.error(pwError); return; }
       const result = await createUserMutate({ variables: { input: { name: form.name, email: form.email, password: form.password, roleId: form.roleId } } });
+      authApolloClient.refetchQueries({ include: ['Users'] });
       const newUserId = (result.data as { createUser?: { id: string } })?.createUser?.id;
       if (newUserId && avatarFile) {
         const key = await uploadAvatar(avatarFile, newUserId);

@@ -33,6 +33,7 @@ type CatalogCategory {
 }
 
 type CatalogPriority {
+  color: String
   description: String
   id: ID!
   name: String!

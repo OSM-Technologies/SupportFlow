@@ -272,10 +272,10 @@ async function seedCatalogs() {
   console.log(`${categories.length} categories seeded`);
 
   const priorities = [
-    { name: 'Baja', description: 'Sin urgencia', order: 0, responseTimeTarget: 1440, resolutionTimeTarget: 10080 },
-    { name: 'Media', description: 'Atencion normal', order: 1, responseTimeTarget: 480, resolutionTimeTarget: 4320 },
-    { name: 'Alta', description: 'Urgente', order: 2, responseTimeTarget: 120, resolutionTimeTarget: 1440 },
-    { name: 'Critica', description: 'Emergencia', order: 3, responseTimeTarget: 30, resolutionTimeTarget: 240 },
+    { name: 'Baja', description: 'Sin urgencia', color: '#22c55e', order: 0, responseTimeTarget: 1440, resolutionTimeTarget: 10080 },
+    { name: 'Media', description: 'Atencion normal', color: '#3b82f6', order: 1, responseTimeTarget: 480, resolutionTimeTarget: 4320 },
+    { name: 'Alta', description: 'Urgente', color: '#f97316', order: 2, responseTimeTarget: 120, resolutionTimeTarget: 1440 },
+    { name: 'Critica', description: 'Emergencia', color: '#ef4444', order: 3, responseTimeTarget: 30, resolutionTimeTarget: 240 },
   ];
 
   for (const p of priorities) {

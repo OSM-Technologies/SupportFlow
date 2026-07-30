@@ -1,10 +1,10 @@
 import { InputType, Field } from '@nestjs/graphql';
-import { IsEmail, IsString, MinLength, IsOptional, IsBoolean } from 'class-validator';
+import { IsEmail, IsString, MinLength, IsOptional, IsBoolean, Matches } from 'class-validator';
 
 @InputType()
 export class CreateUserInput {
   @Field() @IsEmail() email: string;
-  @Field() @IsString() @MinLength(6) password: string;
+  @Field() @IsString() @MinLength(8) @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).*$/, { message: 'Password must contain uppercase, lowercase, number and special character' }) password: string;
   @Field() @IsString() @MinLength(2) name: string;
   @Field() @IsString() roleId: string;
   @Field({ nullable: true }) @IsString() @IsOptional() avatarStorageKey?: string;
@@ -21,5 +21,5 @@ export class UpdateUserInput {
 
 @InputType()
 export class ChangePasswordInput {
-  @Field() @IsString() @MinLength(6) newPassword: string;
+  @Field() @IsString() @MinLength(8) @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).*$/, { message: 'Password must contain uppercase, lowercase, number and special character' }) newPassword: string;
 }

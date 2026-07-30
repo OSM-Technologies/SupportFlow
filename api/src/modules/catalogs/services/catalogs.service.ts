@@ -41,11 +41,11 @@ export class CatalogsService {
     return this.prisma.priority.findMany({ where: { isActive: true }, orderBy: { order: 'asc' } });
   }
 
-  async createPriority(data: { name: string; description?: string; order?: number }) {
+  async createPriority(data: { name: string; description?: string; color?: string; order?: number }) {
     return this.prisma.priority.create({ data: { ...data, order: data.order ?? 0 } });
   }
 
-  async updatePriority(id: string, data: { name?: string; description?: string; order?: number; isActive?: boolean }) {
+  async updatePriority(id: string, data: { name?: string; description?: string; color?: string; order?: number; isActive?: boolean }) {
     const p = await this.prisma.priority.findUnique({ where: { id } });
     if (!p) throw new NotFoundException('Priority not found');
     if (data.isActive === false) {

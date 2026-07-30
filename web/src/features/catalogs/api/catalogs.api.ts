@@ -3,7 +3,7 @@ import { gql } from '@apollo/client';
 
 const CATEGORIES_QUERY = gql`query CatalogCategories { catalogCategories { id name description isActive order } }`;
 const STATUSES_QUERY = gql`query CatalogStatuses { catalogStatuses { id name description order } }`;
-const PRIORITIES_QUERY = gql`query CatalogPriorities { catalogPriorities { id name description order responseTimeTarget } }`;
+const PRIORITIES_QUERY = gql`query CatalogPriorities { catalogPriorities { id name description color order responseTimeTarget } }`;
 const TAGS_QUERY = gql`query CatalogTags { catalogTags { id name color isActive } }`;
 const SUBCATEGORIES_QUERY = gql`query Subcategories($categoryId: String) { catalogSubcategories(categoryId: $categoryId) { id name description isActive categoryId } }`;
 

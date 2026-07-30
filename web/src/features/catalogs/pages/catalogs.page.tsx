@@ -99,8 +99,8 @@ export function CatalogsPage() {
           onCreate={async (n, d) => { await catMuts.create[0]({ variables: { input: { name: n, description: d } } }); }}
           onUpdate={async (id, data) => { await catMuts.update[0]({ variables: { id, input: data } }); }}
         />
-        <CatalogSection title="Prioridades" items={priorities} loading={pl}
-          onCreate={async (n, d) => { await prMuts.create[0]({ variables: { input: { name: n, description: d } } }); }}
+        <CatalogSection title="Prioridades" items={priorities} loading={pl} colorKey="color"
+          onCreate={async (n, d, c) => { await prMuts.create[0]({ variables: { input: { name: n, description: d, color: c } } }); }}
           onUpdate={async (id, data) => { await prMuts.update[0]({ variables: { id, input: data } }); }}
         />
         <CatalogSection title="Estados" items={statuses} loading={sl}

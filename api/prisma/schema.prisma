@@ -279,6 +279,7 @@ model Priority {
   id                   String   @id @default(auto()) @map("_id") @db.ObjectId
   name                 String   @unique
   description          String?
+  color                String?
   order                Int      @default(0)
   isActive             Boolean  @default(true)
   responseTimeTarget   Int?
